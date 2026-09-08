@@ -1,0 +1,7 @@
+"keyboard.dictate" = "Диктовать";
+"keyboard.stop" = "Стоп";
+"keyboard.recording" = "Идёт запись — говорите";
+"keyboard.transcribing" = "Распознаю…";
+"keyboard.inserted" = "Готово";
+"keyboard.noResult" = "Результат не пришёл. Откройте DOKA и включите дежурство.";
+"keyboard.failed" = "Не получилось распознать";

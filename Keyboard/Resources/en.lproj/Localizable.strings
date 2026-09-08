@@ -1,0 +1,7 @@
+"keyboard.dictate" = "Dictate";
+"keyboard.stop" = "Stop";
+"keyboard.recording" = "Recording — speak now";
+"keyboard.transcribing" = "Transcribing…";
+"keyboard.inserted" = "Done";
+"keyboard.noResult" = "No result. Open DOKA and turn on standby.";
+"keyboard.failed" = "Transcription failed";

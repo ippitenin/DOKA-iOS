@@ -1,0 +1,63 @@
+name: DOKA
+options:
+  bundleIdPrefix: com.pitenin.doka
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  developmentLanguage: ru
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    # Спайк показал: на симуляторе подпись не нужна вовсе, а на устройстве
+    # включается Personal Team вручную в Xcode.
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+
+packages:
+  # Та же линия, что в macOS-версии: 1.x ломает сборку двумя executable-продуктами.
+  # На iOS этой проблемы нет, но пин оставлен проверенным.
+  WhisperKit:
+    url: https://github.com/argmaxinc/argmax-oss-swift.git
+    minorVersion: 0.18.0
+
+targets:
+  DOKA:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+    dependencies:
+      - target: DOKAKeyboard
+        embed: true
+      - package: WhisperKit
+        product: WhisperKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.doka
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: App/Info.plist
+
+  DOKAKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.doka.keyboard
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: Keyboard/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+
+  DOKATests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: DOKA

@@ -1,0 +1,95 @@
+import Foundation
+import WhisperKit
+
+/// Whisper на устройстве через WhisperKit (CoreML: ANE/GPU/CPU).
+/// Импорт WhisperKit намеренно заперт в этом файле — у пакета свои
+/// `TranscriptionResult`/`TranscriptionSegment`, не путать с типами DOKA.
+@MainActor
+final class WhisperKitEngine: SpeechEngine {
+    let id: SpeechEngineID = .whisperKit
+
+    private var whisperKit: WhisperKit?
+    private let store = WhisperModelStore.shared
+
+    var readiness: EngineReadiness {
+        #if targetEnvironment(simulator)
+        // Скачать модель симулятор даёт, а прочитать её CoreML не может:
+        // веса скомпилированы под устройство. Честно говорим это заранее,
+        // а не после долгой загрузки.
+        return .unsupported(L("error.localEngineSimulator"))
+        #else
+        switch store.state {
+        case .notDownloaded: return .needsDownload
+        case .downloading(let progress): return .downloading(progress)
+        case .preparing: return .preparing
+        case .failed(let message): return .failed(message)
+        case .ready: return .ready
+        }
+        #endif
+    }
+
+    func prepare() async throws {
+        guard WhisperModelStore.modelExists else {
+            store.download()
+            throw EngineError.notReady(readiness)
+        }
+        guard whisperKit == nil else { return }
+        #if targetEnvironment(simulator)
+        // Модели WhisperKit скомпилированы под устройство: в симуляторе
+        // CoreML отказывается их читать («Error in reading the MIL network»).
+        // Сообщаем честно, вместо невнятной системной ошибки.
+        throw EngineError.notReady(.unsupported(L("error.localEngineSimulator")))
+        #else
+        // Первая компиляция CoreML под конкретный чип занимает минуты —
+        // поэтому загрузка идёт заранее, а не в момент первой диктовки.
+        let config = WhisperKitConfig(
+            model: WhisperModelStore.variant,
+            downloadBase: WhisperModelStore.base,
+            modelFolder: WhisperModelStore.modelFolder.path,
+            verbose: false,
+            logLevel: .error,
+            prewarm: true,
+            load: true,
+            download: false
+        )
+        whisperKit = try await WhisperKit(config)
+        #endif
+    }
+
+    func transcribe(wavURL: URL, language: String?) async throws -> DictationOutput {
+        if whisperKit == nil { try await prepare() }
+        guard let whisperKit else { throw EngineError.notReady(readiness) }
+
+        let options = DecodingOptions(
+            task: .transcribe,
+            language: language,          // nil — автоопределение
+            skipSpecialTokens: true,
+            wordTimestamps: false,       // диктовке пословные тайм-коды не нужны
+            chunkingStrategy: .vad
+        )
+        // Возврат false из колбэка просит декодер остановиться: отмена
+        // не ждёт конца инференса.
+        let results = try await whisperKit.transcribe(
+            audioPath: wavURL.path,
+            decodeOptions: options,
+            callback: { _ in Task.isCancelled ? false : nil }
+        )
+        try Task.checkCancellation()
+
+        let text = results.map(\.text)
+            .joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw EngineError.emptyResult }
+
+        return DictationOutput(
+            text: text,
+            detectedLanguage: results.first?.language,
+            modelTag: WhisperModelStore.variant,
+            providerTag: "whisperkit"
+        )
+    }
+
+    func release() {
+        whisperKit = nil   // модель держит порядка гигабайта — отпускаем сразу
+    }
+}

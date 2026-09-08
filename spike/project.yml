@@ -1,0 +1,38 @@
+name: DOKASpike
+options:
+  bundleIdPrefix: com.pitenin.dokaspike
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGNING_ALLOWED: "NO"      # спайк гоняем на симуляторе, подпись не нужна
+    CODE_SIGNING_REQUIRED: "NO"
+
+targets:
+  DOKASpike:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies:
+      - target: DOKASpikeKeyboard
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.dokaspike
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: App/Info.plist
+
+  DOKASpikeKeyboard:
+    type: app-extension
+    platform: iOS
+    sources: [Keyboard, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.dokaspike.keyboard
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: Keyboard/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: "YES"

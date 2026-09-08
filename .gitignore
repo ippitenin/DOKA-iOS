@@ -1,0 +1,10 @@
+# Генерируется из project.yml
+DOKA.xcodeproj/
+# Сборка
+.build/
+# Отладочная утилита — бинарник собирается локально
+scripts/dokactl/dokactl
+# Спайк этапа 0: результаты в spike/RESULTS.md, сам проект одноразовый
+spike/.build/
+spike/DOKASpike.xcodeproj/
+.DS_Store

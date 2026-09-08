@@ -1,0 +1,116 @@
+import Foundation
+import SwiftUI
+
+/// Языки транскрипции. Перенесено из macOS-версии как есть.
+struct TranscriptionLanguage: Identifiable, Equatable {
+    let id: String      // ISO-639-1 код или "auto"
+    let title: String
+
+    static let all: [TranscriptionLanguage] = [
+        .init(id: "auto", title: L("lang.auto")),
+        .init(id: "ru", title: L("lang.ru")),
+        .init(id: "en", title: L("lang.en")),
+        .init(id: "uk", title: L("lang.uk")),
+        .init(id: "kk", title: L("lang.kk")),
+        .init(id: "de", title: L("lang.de")),
+        .init(id: "fr", title: L("lang.fr")),
+        .init(id: "es", title: L("lang.es")),
+        .init(id: "it", title: L("lang.it")),
+        .init(id: "pt", title: L("lang.pt")),
+        .init(id: "zh", title: L("lang.zh")),
+        .init(id: "ja", title: L("lang.ja")),
+        .init(id: "tr", title: L("lang.tr"))
+    ]
+}
+
+/// Настройки iOS-версии. Написано заново, а не скопировано: у macOS-варианта
+/// половина полей про Dock, автозапуск, кнопки мыши и стили плавающей панели —
+/// на телефоне этого нет. Форма та же: обёртка над UserDefaults с @Published.
+@MainActor
+final class SettingsStore: ObservableObject {
+    static let shared = SettingsStore()
+
+    private enum Keys {
+        static let engineID = "engineID"
+        static let language = "language"
+        static let replacements = "replacements"
+        static let silenceRemoval = "silenceRemoval"
+        static let soundsEnabled = "soundsEnabled"
+        static let keepAlive = "keepAlive"
+        static let saveHistory = "saveHistory"
+    }
+
+    private let defaults = UserDefaults.standard
+
+    /// Активный движок распознавания.
+    @Published var engineID: SpeechEngineID {
+        didSet { defaults.set(engineID.rawValue, forKey: Keys.engineID) }
+    }
+
+    /// Язык распознавания: "auto" или код ISO-639-1.
+    @Published var language: String {
+        didSet { defaults.set(language, forKey: Keys.language) }
+    }
+
+    /// Словарь автозамен, применяется к готовому тексту.
+    @Published var replacements: [ReplacementRule] {
+        didSet {
+            guard let data = try? JSONEncoder().encode(replacements) else { return }
+            defaults.set(data, forKey: Keys.replacements)
+        }
+    }
+
+    @Published var silenceRemoval: Bool {
+        didSet { defaults.set(silenceRemoval, forKey: Keys.silenceRemoval) }
+    }
+
+    @Published var soundsEnabled: Bool {
+        didSet { defaults.set(soundsEnabled, forKey: Keys.soundsEnabled) }
+    }
+
+    @Published var saveHistory: Bool {
+        didSet { defaults.set(saveHistory, forKey: Keys.saveHistory) }
+    }
+
+    /// Режим дежурства: приложение держит аудиосессию и остаётся живым в фоне,
+    /// чтобы слышать просьбы клавиатуры. Без него диктовка работает только
+    /// внутри приложения — разбудить его из расширения нечем.
+    @Published var keepAlive: Bool {
+        didSet { defaults.set(keepAlive, forKey: Keys.keepAlive) }
+    }
+
+    private init() {
+        let raw = defaults.string(forKey: Keys.engineID) ?? SpeechEngineID.appleSpeech.rawValue
+        engineID = SpeechEngineID(rawValue: raw) ?? .appleSpeech
+        language = defaults.string(forKey: Keys.language) ?? "auto"
+        silenceRemoval = defaults.object(forKey: Keys.silenceRemoval) as? Bool ?? true
+        soundsEnabled = defaults.object(forKey: Keys.soundsEnabled) as? Bool ?? true
+        saveHistory = defaults.object(forKey: Keys.saveHistory) as? Bool ?? true
+        keepAlive = defaults.bool(forKey: Keys.keepAlive)
+        if let data = defaults.data(forKey: Keys.replacements),
+           let rules = try? JSONDecoder().decode([ReplacementRule].self, from: data) {
+            replacements = rules
+        } else {
+            replacements = []
+        }
+    }
+
+    // MARK: - Сетевой сервис
+
+    /// Историческое имя аккаунта: то же, что в macOS-версии.
+    var keychainAccount: String { "nexara-api-key" }
+
+    var apiKey: String? {
+        KeychainHelper.getAPIKey(account: keychainAccount)
+    }
+
+    var providerConfig: ProviderConfig? {
+        guard let endpoint = TranscriptionProvider.builtin.endpoint else { return nil }
+        return ProviderConfig(endpoint: endpoint, model: TranscriptionProvider.builtin.defaultModel)
+    }
+
+    /// Язык для запроса: "auto" уходит как nil (сервер определит сам).
+    var requestLanguage: String? {
+        language == "auto" ? nil : language
+    }
+}
