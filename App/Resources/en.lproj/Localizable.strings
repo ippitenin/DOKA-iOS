@@ -471,3 +471,7 @@
 "files.running" = "Transcribing…";
 "files.help" = "Audio or video. Runs through the cloud service, so a key is required. Results do not go into dictation history.";
 "common.copy" = "Copy";
+"settings.saveHistory" = "Keep history";
+"settings.version" = "Version";
+"settings.keyboardHint" = "Enable the DOKA keyboard in iOS Settings: General → Keyboard → Keyboards → Add New Keyboard. It needs Full Access, otherwise it cannot receive the transcribed text.";
+"dictation.openSettings" = "Add a key in Settings — or pick an engine that runs on device";

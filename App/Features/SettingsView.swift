@@ -51,6 +51,13 @@ struct SettingsView: View {
             Section {
                 Toggle(L("settings.silenceRemoval"), isOn: $settings.silenceRemoval)
                 Toggle(L("settings.sounds"), isOn: $settings.soundsEnabled)
+                Toggle(L("settings.saveHistory"), isOn: $settings.saveHistory)
+            }
+
+            Section {
+                LabeledContent(L("settings.version"), value: Self.version)
+            } footer: {
+                Text(L("settings.keyboardHint"))
             }
         }
         .navigationTitle(L("tab.settings"))
@@ -93,6 +100,13 @@ struct SettingsView: View {
             try? await engine.prepare()
             readiness = engine.readiness
         }
+    }
+
+    private static var version: String {
+        let bundle = Bundle.main
+        let short = bundle.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = bundle.infoDictionary?["CFBundleVersion"] as? String ?? "?"
+        return "\(short) (\(build))"
     }
 
     private func saveKey() {

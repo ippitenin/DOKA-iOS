@@ -79,7 +79,13 @@ struct DictationView: View {
                 Task { await dictation.prepareActiveEngine() }
             }
         case .needsAPIKey:
-            Label(L("error.noAPIKey"), systemImage: "key").foregroundStyle(.orange)
+            VStack(spacing: 6) {
+                Label(L("error.noAPIKey"), systemImage: "key").foregroundStyle(.orange)
+                Text(L("dictation.openSettings"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
         case .unsupported(let reason):
             Label(reason, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
         case .failed(let message):
@@ -104,9 +110,14 @@ struct DictationView: View {
                 Text(L("dictation.transcribing"))
             }
         case .error(let message):
-            Text(message)
-                .foregroundStyle(.red)
-                .multilineTextAlignment(.center)
+            // Если о причине уже сказал баннер движка, второй раз не повторяем.
+            if dictation.readiness.isReady {
+                Text(message)
+                    .foregroundStyle(.red)
+                    .multilineTextAlignment(.center)
+            } else {
+                Text(L("dictation.tapToRecord")).foregroundStyle(.secondary)
+            }
         }
     }
 }
