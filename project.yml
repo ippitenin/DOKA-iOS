@@ -12,10 +12,11 @@ settings:
     TARGETED_DEVICE_FAMILY: "1"
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
-    # Спайк показал: на симуляторе подпись не нужна вовсе, а на устройстве
-    # включается Personal Team вручную в Xcode.
-    CODE_SIGNING_ALLOWED: "NO"
-    CODE_SIGNING_REQUIRED: "NO"
+    # На устройство подписываем командой компании, профили Xcode ведёт сам.
+    # Симулятору подпись не нужна вовсе.
+    DEVELOPMENT_TEAM: N33W3GP3Z9
+    CODE_SIGN_STYLE: Automatic
+    "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "NO"
 
 packages:
   # Та же линия, что в macOS-версии: 1.x ломает сборку двумя executable-продуктами.
