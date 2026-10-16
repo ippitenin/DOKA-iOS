@@ -2,6 +2,7 @@
 DOKA.xcodeproj/
 # Сборка
 .build/
+.build-device/
 # Отладочная утилита — бинарник собирается локально
 scripts/dokactl/dokactl
 # Спайк этапа 0: результаты в spike/RESULTS.md, сам проект одноразовый
