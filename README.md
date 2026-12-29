@@ -12,7 +12,7 @@ brew install xcodegen rustup
   --target aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin
 
 ./scripts/dev.sh             # собрать, поставить в симулятор, запустить
-./scripts/dev.sh test        # прогнать тесты (191 шт.)
+./scripts/dev.sh test        # прогнать тесты (227 шт.)
 ./scripts/device.sh          # собрать и поставить на подключённый iPhone
 ```
 

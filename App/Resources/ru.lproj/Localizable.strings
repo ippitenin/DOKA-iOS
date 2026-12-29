@@ -463,7 +463,10 @@
 "dictionary.add" = "Добавить";
 "dictionary.rules" = "Правила";
 "dictionary.emptyTo" = "(удалять)";
-"dictionary.help" = "Замены применяются к готовому тексту без учёта регистра. Длинные шаблоны срабатывают раньше коротких.";
+"dictionary.help" = "Замены применяются к готовому тексту без учёта регистра, по целым словам. Длинные шаблоны срабатывают раньше коротких.";
+"systemDictionary.title" = "Системный словарь";
+"systemDictionary.help" = "Общие названия сервисов и брендов: «в телеграме» → «в Telegram», «чат гпт» → «ChatGPT». Падежи ловятся сами. Ваши правила главнее.";
+"systemDictionary.summary" = "Правил: %ld";
 "dashboard.words" = "Слов надиктовано";
 "dashboard.sessions" = "Сессий";
 "dashboard.duration" = "Общее время";

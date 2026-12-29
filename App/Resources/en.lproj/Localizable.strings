@@ -463,7 +463,10 @@
 "dictionary.add" = "Add";
 "dictionary.rules" = "Rules";
 "dictionary.emptyTo" = "(delete)";
-"dictionary.help" = "Replacements apply to the finished text, case-insensitively. Longer patterns win over shorter ones.";
+"dictionary.help" = "Replacements apply to the finished text, ignoring case, to whole words only. Longer patterns go before shorter ones.";
+"systemDictionary.title" = "System dictionary";
+"systemDictionary.help" = "Common names of services and brands: “в телеграме” → “в Telegram”, “чат гпт” → “ChatGPT”. Russian case endings are handled. Your own rules take priority.";
+"systemDictionary.summary" = "Rules: %ld";
 "dashboard.words" = "Words dictated";
 "dashboard.sessions" = "Sessions";
 "dashboard.duration" = "Total time";

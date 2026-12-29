@@ -275,7 +275,7 @@ final class DictationController: ObservableObject {
             let transcriptionTime = Date().timeIntervalSince(started)
             guard generation == gen else { return }   // отменено пользователем
 
-            let text = ReplacementEngine.apply(output.text, rules: settings.replacements)
+            let text = ReplacementEngine.apply(output.text, rules: settings.activeReplacements)
             let recordID = UUID()
             if settings.saveHistory {
                 history.add(id: recordID, text: text, duration: duration,

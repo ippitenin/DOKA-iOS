@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Словарь автозамен: правило «из чего» → «во что», применяется к готовому
 /// тексту движком `ReplacementEngine` (перенесён из macOS-версии без правок).
+/// Под личными правилами работает встроенный системный словарь.
 struct DictionaryView: View {
     @EnvironmentObject private var settings: SettingsStore
     @State private var newFrom = ""
@@ -9,6 +10,13 @@ struct DictionaryView: View {
 
     var body: some View {
         List {
+            Section {
+                Toggle(L("systemDictionary.title"), isOn: $settings.systemDictionaryEnabled)
+            } footer: {
+                Text(L("systemDictionary.help") + " " + String(format: L("systemDictionary.summary"),
+                                                               settings.systemReplacements.count))
+            }
+
             Section(L("dictionary.new")) {
                 TextField(L("dictionary.from"), text: $newFrom)
                     .autocorrectionDisabled()
