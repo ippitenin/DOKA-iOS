@@ -1,109 +1,133 @@
-# DOKA iOS
+<p align="center">
+  <img src="media/doka-icon.png" alt="DOKA" width="150">
+</p>
 
-Голосовая диктовка для iPhone: запись → распознавание → текст в поле ввода.
-Порт macOS-версии из соседней папки `DOKA`; общий код скопирован, а не расшарен.
+<h1 align="center">DOKA for iPhone</h1>
 
-## Сборка
+<p align="center">
+  <b>Voice dictation that runs on the phone and types into any app.</b><br>
+  Speak Russian, English or Ukrainian and get punctuated text, with no network and no account.
+</p>
+
+<p align="center">
+  <b>English</b> · <a href="README.ru.md">Русский</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/ippitenin/DOKA-iOS/actions/workflows/build.yml"><img alt="Build" src="https://github.com/ippitenin/DOKA-iOS/actions/workflows/build.yml/badge.svg"></a>
+  <img alt="iOS 26+" src="https://img.shields.io/badge/iOS-26%2B-1f2328?logo=apple">
+  <img alt="Swift, SwiftUI" src="https://img.shields.io/badge/Swift-SwiftUI-f05138?logo=swift&logoColor=white">
+  <a href="LICENSE"><img alt="GPL-3.0 license" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+</p>
+
+<p align="center">
+  <img src="media/dictation-en.png" alt="Dictation screen with the recognized phrase" width="250">
+  <img src="media/history-en.png" alt="Dictation history" width="250">
+  <img src="media/settings-en.png" alt="Settings with the choice of speech engine" width="250">
+</p>
+
+DOKA records your voice, recognizes it on the iPhone and gives the text back. The DOKA keyboard does the
+same inside Notes, messengers, mail and other apps. A version for Mac lives in
+[DOKA-macOS](https://github.com/ippitenin/DOKA-macOS).
+
+> There is no build to download yet. For now DOKA for iPhone is installed from source, see
+> [Build from source](#build-from-source).
+
+## Features
+
+- **Offline recognition.** The [tinyasr](https://github.com/dkaraush/tinyasr) model ships inside the app,
+  about 45 MB. It works right after installation, in airplane mode too.
+- **Mixed speech.** English words inside a Russian phrase usually stay in Latin script:
+  “Мне нравится эта идея, let's do it tomorrow.”
+- **A keyboard for any app.** Tap Dictate, speak, tap Stop, and the text appears at the cursor.
+- **Dictionary.** Your own replacements plus a built-in list of 352 names: “в телеграме” becomes “в Telegram”.
+- **History and statistics.** The last 200 dictations with one-tap copy, word counts and speaking speed.
+- **File transcription.** Audio and video through the Nexara cloud service, with speaker separation.
+
+### How well it works
+
+Measured on an iPhone 15 Pro with iOS 27.2.1 on December 29, 2026. One speaker, short everyday phrases in Russian.
+
+| What | Result |
+|---|---|
+| 80 phrases read aloud, 478 words | no errors |
+| 20 of the same phrases whispered | 24 wrong words out of 120 |
+| Time to recognize a 4–8 s phrase | 0.06 s, median |
+| Time to recognize 40–60 s of speech | 1.3 s, median |
+| App memory with the model loaded | about 90 MB, up to 204 MB on long recordings |
+
+Other voices, accents and noisy places may give different numbers.
+
+## The keyboard
+
+iOS does not let keyboards use the microphone, so the app records and the keyboard asks it to.
+
+1. Add DOKA in **Settings → General → Keyboard → Keyboards → Add New Keyboard**.
+2. Open DOKA in that list and allow **Full Access**. The keyboard needs it to receive text from the app.
+3. In the DOKA app turn on **Standby for keyboard**.
+
+While standby is on, the microphone is active and iOS shows an orange dot. Sound between dictations is
+discarded at once and never saved. Standby turns itself off after an hour without dictation and comes back
+when you open DOKA.
+
+## Speech engines
+
+| Engine | Where it runs | Languages | Notes |
+|---|---|---|---|
+| tinyasr, default | on the iPhone | Russian, English, Ukrainian | inside the app, nothing to download |
+| Apple SpeechTranscriber | on the iPhone | no Russian | the system downloads the language |
+| Whisper (WhisperKit) | on the iPhone | many | 0.5–1.6 GB download |
+| Nexara | in the cloud | many | needs an API key |
+
+## Privacy
+
+| Engine | What leaves the iPhone |
+|---|---|
+| tinyasr, Apple, Whisper | nothing, recognition runs on the device |
+| Nexara | the recording goes to `api.nexara.ru` |
+
+History, statistics and the dictionary are stored on the iPhone. Dictation audio is deleted right after
+recognition. The Nexara key is kept in the Keychain. The keyboard does not read the clipboard and has no
+network code. File transcription always uses Nexara.
+
+## Build from source
+
+You need a Mac with Xcode 26 or newer, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and Rust. Rust builds the
+tinyasr library.
 
 ```bash
-# один раз
 brew install xcodegen rustup
-/opt/homebrew/opt/rustup/bin/rustup toolchain install stable --profile minimal \
+export PATH="/opt/homebrew/opt/rustup/bin:$PATH"
+rustup toolchain install stable --profile minimal \
   --target aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin
 
-./scripts/dev.sh             # собрать, поставить в симулятор, запустить
-./scripts/dev.sh test        # прогнать тесты (227 шт.)
-./scripts/device.sh          # собрать и поставить на подключённый iPhone
+git clone https://github.com/ippitenin/DOKA-iOS.git
+cd DOKA-iOS
+./scripts/dev.sh             # build and run in the simulator
 ```
 
-Папку `Vendor/` (библиотека tinyasr и её модели) первая сборка создаёт сама через
-`scripts/tinyasr.sh`: исходники закреплены коммитом, модели — ревизией и SHA-256.
+The first build downloads tinyasr and its models, about 40 MB, and checks their hashes.
 
-Проект генерируется из `project.yml` — файл `DOKA.xcodeproj` в репозиторий не входит.
-
-## Устройство
-
-| Часть | Где | Что делает |
-|---|---|---|
-| Приложение | `App/` | Диктовка, история, файлы, статистика, настройки |
-| Клавиатура | `Keyboard/` | Кнопка микрофона и вставка результата. Записи и распознавания в ней нет: расширению запрещён микрофон, лимит памяти — десятки МБ |
-| Общий код | `Shared/` | Канал «клавиатура ↔ приложение» |
-| Ядро | `App/Core/` | Запись, движки, хранилища, чистая логика — перенесено из macOS-версии |
-
-Ядро лежит прямо в таргете приложения, а не в SPM-пакете: пакет потребовал бы
-пометить `public` каждый тип, который видит приложение. Тесты при этом никуда
-не делись — XCTest-таргет видит внутренние типы через `@testable import`.
-
-## Движки распознавания
-
-- **tinyasr** — на устройстве, выбран по умолчанию. Русский, английский, украинский.
-  Модель лежит внутри приложения (45 МБ), сеть и ключ не нужны. Считает на процессоре,
-  поэтому работает в симуляторе и в фоне, когда диктовку просит клавиатура.
-- **Nexara** — сетевой, ключ в Keychain.
-- **Apple SpeechTranscriber** — на устройстве, iOS 26+. Русского не знает. В симуляторе
-  недоступен: `isAvailable = false`, ноль поддерживаемых локалей.
-- **WhisperKit** — на устройстве, загрузка 0,5–1,6 ГБ. В симуляторе CoreML не читает его
-  модели («Error in reading the MIL network»), поэтому только на телефоне.
-
-Все четыре — за одним протоколом `SpeechEngine`, ветвление живёт в одной фабрике.
-
-### Особенности tinyasr
-
-- **Тишину перед ним не режем** (`wantsSilenceRemoval = false`). У библиотеки свой детектор
-  речи, а `SilenceRemover` выбрасывает шёпот и начала коротких фраз.
-- **Тихую запись делаем громче** (`TinyASRGain`), иначе детектор не слышит шёпот. На
-  80 фразах шёпотом ошибок стало 15 % вместо 49 %.
-- **«Авто»** решает определитель языка `tinylid`, но верим ему выше порога
-  (`TinyASRLanguage`): короткие русские фразы он принимает за украинские. Русский режим
-  английские вставки пишет латиницей.
-
-## Канал до клавиатуры
-
-Клавиатуре запрещён микрофон, поэтому записывает и распознаёт приложение, а клавиатура
-просит и вставляет ответ. Проверено на iPhone 15 Pro, iOS 27.2.1.
-
-- **Сигналы** — Darwin-уведомления (`KeyboardChannel`): просьба, «запись пошла», стоп, «есть ответ».
-- **Содержимое** — общая папка App Group (`KeyboardMailbox`). У каждой просьбы свой номер,
-  клавиатура вставляет только ответ на свою последнюю просьбу, один раз и не старше пяти
-  минут. Буфер обмена она не читает.
-- **Кнопка** — конечный автомат `KeyboardSession`. Запись показывается только после
-  подтверждения; если DOKA молчит 1,5 секунды, клавиатура говорит, что делать.
-
-### Дежурство
-
-Разбудить приложение из клавиатуры нечем, поэтому оно не должно засыпать. Держит его
-включённый микрофон (`StandbyController`): одной активной аудиосессии мало, на телефоне
-процесс засыпал сразу после ухода в фон, а в симуляторе это не проявлялось. Звук между
-диктовками отбрасывается. Начать запись из фона iOS не даёт, поэтому движок записи
-включается, пока приложение на экране, и диктовка лишь открывает файл.
-
-Дежурство кончается через час без диктовок и возобновляется при открытии приложения.
-
-## Отладка
+To install DOKA on your own iPhone, a free Apple ID is enough:
 
 ```bash
-./scripts/sim.sh shot имя                       # скриншот симулятора
-xcrun simctl spawn booted scripts/dokactl/dokactl dictate   # начать диктовку
-xcrun simctl spawn booted scripts/dokactl/dokactl selftest  # прогон движка на синтезированной речи
+cp Signing.local.example Signing.local   # put your Team ID and bundle id there
+./scripts/device.sh trial
 ```
 
-`dokactl` шлёт Darwin-уведомления изнутри симулятора — снаружи они не проходят,
-а открытие по URL упирается в системный диалог подтверждения.
+With a free account the app works for 7 days, then run the command again. More in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Поведение в фоне проверять только на телефоне: симулятор приложение не усыпляет.
-Отладочная сборка ведёт журнал `Documents/keyboard-log.txt` с отметкой раз в пять секунд,
-без текста диктовок. Диктовку из фона можно запустить с Mac:
+## Credits
 
-```bash
-xcrun devicectl device notification post --device <UDID> --name com.pitenin.doka.debug.dictate
-xcrun devicectl device notification post --device <UDID> --name com.pitenin.doka.dictation.stop
-```
+Versions and notices are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 
-Замер на своих записях: положить WAV 16 кГц mono в `Documents/bench` приложения и послать
-`dokactl bench` (на телефоне открыть `doka://bench`). Время, память и текст появятся рядом
-в `result.tsv`. Записи голоса в репозиторий не кладём.
+- [tinyasr](https://github.com/dkaraush/tinyasr), GPL-3.0 with an additional permission for app stores
+- [WhisperKit](https://github.com/argmaxinc/argmax-oss-swift), MIT
+- [Silero VAD](https://github.com/snakers4/silero-vad), MIT
 
-## Лицензия
+## License
 
-[GPL-3.0](LICENSE) © Илья Питенин. Лицензии зависимостей — в
-[`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md).
+[GPL-3.0](LICENSE) © Ilya Pitenin
+
+You may use, study, change and share DOKA. Copies and derivative works must stay under GPL-3.0, with complete
+source code and the original copyright notice.

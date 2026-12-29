@@ -9,12 +9,10 @@ DOKA-trial.xcodeproj/
 .build-trial/
 # Отладочная утилита — бинарник собирается локально
 scripts/dokactl/dokactl
-# Спайк этапа 0: результаты в spike/RESULTS.md, сам проект одноразовый
-spike/.build/
-spike/DOKASpike.xcodeproj/
 .DS_Store
 # Библиотека tinyasr и модели: собирает scripts/tinyasr.sh
 Vendor/
+# Локальные материалы, в репозиторий не входят
 HISTORY-ARCHIVE/
 DOCS/
 .claude/
