@@ -66,4 +66,15 @@ final class KeyboardSharedTests: XCTestCase {
         XCTAssertEqual(KeyboardText.joined(", и ещё", after: "да"), ", и ещё")
         XCTAssertEqual(KeyboardText.joined("«Да»", after: "сказал"), " «Да»")
     }
+
+    /// Текст уже вставили из буфера обмена, второй раз он не нужен.
+    func testFindsTextAlreadyInField() {
+        XCTAssertTrue(KeyboardText.ends("Привет! Перенеси встречу. ", with: "Перенеси встречу."))
+        XCTAssertFalse(KeyboardText.ends("Привет!", with: "Перенеси встречу."))
+        XCTAssertFalse(KeyboardText.ends(nil, with: "Привет"))
+        XCTAssertFalse(KeyboardText.ends("", with: "Привет"))
+        XCTAssertFalse(KeyboardText.ends("Да", with: "Конечно, да. Да"), "случайное совпадение конца не повтор")
+        let long = String(repeating: "слово ", count: 30) + "конец"
+        XCTAssertTrue(KeyboardText.ends(String(long.suffix(60)), with: long), "поле отдаёт только хвост")
+    }
 }

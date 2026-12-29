@@ -17,6 +17,9 @@ enum KeyboardChannel {
     /// Приложение сообщает: в ящике ответ, текст или причина неудачи.
     static let repliedName = "com.pitenin.doka.dictation.replied"
 
+    /// Диктовка по команде «Диктовать» началась, распознаётся или закончилась.
+    static let commandName = "com.pitenin.doka.command"
+
     /// Дежурство началось, продлилось или закончилось. Открытая клавиатура сразу
     /// меняет «Диктовать» на «Включить DOKA» и обратно.
     static let standbyName = "com.pitenin.doka.standby"

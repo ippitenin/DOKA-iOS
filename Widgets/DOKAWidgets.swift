@@ -15,7 +15,7 @@ struct DOKAWidgets: WidgetBundle {
 struct DictateControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "com.pitenin.doka.dictate") {
-            ControlWidgetButton(action: DictateIntent()) {
+            ControlWidgetButton(action: ToggleDictationIntent()) {
                 Label(L("intent.dictate.title"), systemImage: "mic.fill")
             }
             .tint(DS.accent)

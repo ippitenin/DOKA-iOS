@@ -18,6 +18,25 @@ struct KeyboardMailbox {
     /// Ответ старше этого в чужую заметку не вставляем.
     static let replyLifetime: TimeInterval = 300
 
+    /// Диктовка по команде «Диктовать». Клавиатура её не просила, но показывает
+    /// и вставляет, если открыта или её сейчас откроют глобусом.
+    enum CommandPhase: Codable, Equatable {
+        case recording, transcribing
+        case text(String)
+        case failure(String)
+
+        /// Дольше этого показанному верить нельзя: DOKA могли закрыть. Готовый
+        /// текст живёт минуту, иначе он всплыл бы в чужой переписке.
+        var lifetime: TimeInterval {
+            switch self {
+            case .recording: return 600
+            case .transcribing: return 30
+            case .text: return 60
+            case .failure: return 5
+            }
+        }
+    }
+
     private struct Request: Codable {
         let id: UUID
         let date: Date
@@ -29,14 +48,21 @@ struct KeyboardMailbox {
         let reply: Reply
     }
 
+    private struct Command: Codable {
+        let date: Date
+        let phase: CommandPhase
+    }
+
     private let requestURL: URL
     private let replyURL: URL
+    private let commandURL: URL
     private let readyURL: URL
     private let now: () -> Date
 
     init(folder: URL, now: @escaping () -> Date = Date.init) {
         requestURL = folder.appendingPathComponent("keyboard-request.json")
         replyURL = folder.appendingPathComponent("keyboard-reply.json")
+        commandURL = folder.appendingPathComponent("keyboard-command.json")
         readyURL = folder.appendingPathComponent("keyboard-ready")
         self.now = now
     }
@@ -89,7 +115,36 @@ struct KeyboardMailbox {
         return envelope.reply
     }
 
+    /// Что сейчас с диктовкой по команде. Текст и причина неудачи отдаются
+    /// один раз: вторая клавиатура или второе открытие их уже не получат.
+    func takeCommand() -> CommandPhase? {
+        guard let command: Command = read(commandURL) else { return nil }
+        guard now().timeIntervalSince(command.date) <= command.phase.lifetime else {
+            forgetCommand()
+            return nil
+        }
+        switch command.phase {
+        case .recording, .transcribing: break
+        case .text, .failure: forgetCommand()
+        }
+        return command.phase
+    }
+
     // MARK: - Приложение
+
+    func placeCommand(_ phase: CommandPhase) throws {
+        try write(Command(date: now(), phase: phase), to: commandURL)
+    }
+
+    /// Команда закончилась ничем или её текст уже никому не нужен.
+    func forgetCommand() { remove(commandURL) }
+
+    /// За текстом так и не пришли: на диске ему лежать незачем.
+    func forgetStaleCommand() {
+        guard let command: Command = read(commandURL),
+              now().timeIntervalSince(command.date) > command.phase.lifetime else { return }
+        forgetCommand()
+    }
 
     /// Номер просьбы, если клавиатура только что её положила.
     func freshRequest() -> UUID? {

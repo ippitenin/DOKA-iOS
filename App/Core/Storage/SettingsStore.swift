@@ -46,6 +46,7 @@ final class SettingsStore: ObservableObject {
         static let audioRetention = "audioRetention"
         static let typingSpeedWPM = "typingSpeedWPM"
         static let keepAlive = "keepAlive"
+        static let stopsOnPause = "stopsOnPause"
         static let saveHistory = "saveHistory"
     }
 
@@ -151,6 +152,12 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(keepAlive, forKey: Keys.keepAlive) }
     }
 
+    /// Диктовка по команде кончается сама, когда человек замолчал. Выключено:
+    /// на раздумьях посреди фразы запись обрывалась бы.
+    @Published var stopsOnPause: Bool {
+        didSet { defaults.set(stopsOnPause, forKey: Keys.stopsOnPause) }
+    }
+
     private init() {
         // tinyasr по умолчанию: единственный движок, который понимает русский
         // сразу после установки, без сети, ключа и загрузок.
@@ -177,6 +184,7 @@ final class SettingsStore: ObservableObject {
         hapticsEnabled = defaults.object(forKey: Keys.hapticsEnabled) as? Bool ?? true
         saveHistory = defaults.object(forKey: Keys.saveHistory) as? Bool ?? true
         keepAlive = defaults.bool(forKey: Keys.keepAlive)
+        stopsOnPause = defaults.bool(forKey: Keys.stopsOnPause)
         if let data = defaults.data(forKey: Keys.replacements),
            let rules = try? JSONDecoder().decode([ReplacementRule].self, from: data) {
             replacements = rules

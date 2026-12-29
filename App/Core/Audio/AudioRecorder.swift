@@ -27,6 +27,9 @@ final class AudioRecorder: StandbyMicrophone {
 
     /// Колбэки вызываются на главном потоке.
     var onLevel: ((Float) -> Void)?
+    /// Человек замолчал. Зовётся один раз и только для записи, которую об этом
+    /// просили.
+    var onPause: (() -> Void)?
     /// Вход пропал или сменился: запись, если шла, надо завершать.
     var onConfigurationChange: (() -> Void)?
 
@@ -77,11 +80,14 @@ final class AudioRecorder: StandbyMicrophone {
         /// Накопленное время, когда реально звучал голос (сек), без тишины и пауз.
         var speechTime: TimeInterval = 0
         var finished = false
+        /// nil: конца паузы не ждём.
+        var pause: PauseDetector?
 
-        init(converter: AVAudioConverter, writer: WavWriter, targetFormat: AVAudioFormat) {
+        init(converter: AVAudioConverter, writer: WavWriter, targetFormat: AVAudioFormat, pause: PauseDetector?) {
             self.converter = converter
             self.writer = writer
             self.targetFormat = targetFormat
+            self.pause = pause
         }
     }
 
@@ -123,7 +129,8 @@ final class AudioRecorder: StandbyMicrophone {
     // MARK: - Запись
 
     /// Стартует запись во временный WAV-файл, возвращает его URL.
-    func start() throws -> URL {
+    /// `stopsOnPause`: сообщить через `onPause`, когда человек замолчит.
+    func start(stopsOnPause: Bool = false) throws -> URL {
         discardSession()
         // На дежурстве движок уже работает. Заново его не поднимаем: диктовку
         // просит клавиатура, а из фона iOS включить микрофон не даст.
@@ -144,7 +151,8 @@ final class AudioRecorder: StandbyMicrophone {
         }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("doka-\(UUID().uuidString).wav")
-        let newSession = Session(converter: converter, writer: try WavWriter(url: url), targetFormat: targetFormat)
+        let newSession = Session(converter: converter, writer: try WavWriter(url: url), targetFormat: targetFormat,
+                                 pause: stopsOnPause ? PauseDetector() : nil)
         queue.sync { session = newSession }
         isRecording = true
         return url
@@ -284,6 +292,10 @@ final class AudioRecorder: StandbyMicrophone {
                 let speechLevel = max(0, min(1, (db + 50) / 50))
                 if speechLevel >= Self.speechLevelThreshold {
                     session.speechTime += Double(frames) / buffer.format.sampleRate
+                }
+                if session.pause?.add(decibels: db, duration: Double(frames) / buffer.format.sampleRate) == true {
+                    session.pause = nil
+                    DispatchQueue.main.async { [weak self] in self?.onPause?() }
                 }
 
                 // Уровень для панелей — своя кривая с быстрым подъёмом.

@@ -1,6 +1,6 @@
 /* Commands. The app has the same keys: iOS reads the names from both. */
 "intent.dictate.title" = "Dictate";
-"intent.dictate.description" = "Press once to record, again to recognize speech and copy the text.";
+"intent.dictate.description" = "Press once to record, again to recognize and get the text.";
 "intent.stop.title" = "Done";
 "intent.cancel.title" = "Cancel";
 "intent.endStandby.title" = "Turn Off Standby";
