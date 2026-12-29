@@ -51,10 +51,6 @@ struct SettingsView: View {
             }
 
             Section {
-                NavigationLink(L("tab.dictionary")) { DictionaryView() }
-            }
-
-            Section {
                 // На движок со своим детектором речи переключатель не влияет.
                 if SpeechEngineFactory.engine(for: settings.engineID).wantsSilenceRemoval {
                     Toggle(L("settings.silenceRemoval"), isOn: $settings.silenceRemoval)
@@ -69,6 +65,7 @@ struct SettingsView: View {
                 Text(L("settings.keyboardHint"))
             }
         }
+        .dsScreen()
         .navigationTitle(L("tab.settings"))
         .task { refreshReadiness() }
         .onChange(of: settings.engineID) { _, _ in refreshReadiness() }

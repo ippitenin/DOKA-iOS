@@ -1,0 +1,86 @@
+import SwiftUI
+
+/// Разделы приложения. Порядок как в сайдбаре Mac-версии, настройки открываются
+/// шестерёнкой на главной.
+enum AppSection: Int, Hashable {
+    case home, history, files, dictionary, dashboard
+}
+
+struct RootView: View {
+    @EnvironmentObject private var dictation: DictationController
+    @State private var section: AppSection = .home
+    @State private var homePath = NavigationPath()
+    @State private var showSetup = false
+
+    var body: some View {
+        TabView(selection: $section) {
+            Tab(value: AppSection.home) {
+                NavigationStack(path: $homePath) {
+                    HomeView(showSetup: $showSetup)
+                        .navigationDestination(for: HomeRoute.self) { _ in SettingsView() }
+                }
+            } label: {
+                Label("DOKA", image: "DokaMark")
+            }
+            Tab(L("tab.history"), systemImage: "clock.fill", value: AppSection.history) {
+                NavigationStack { HistoryView() }
+            }
+            Tab(L("tab.files"), systemImage: "waveform", value: AppSection.files) {
+                NavigationStack { FilesView() }
+            }
+            Tab(L("tab.dictionary"), systemImage: "character.book.closed.fill", value: AppSection.dictionary) {
+                NavigationStack { DictionaryView() }
+            }
+            Tab(L("tab.dashboard"), systemImage: "chart.line.uptrend.xyaxis", value: AppSection.dashboard) {
+                NavigationStack { DashboardView() }
+            }
+        }
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .recordingAccessory(isShown: dictation.state.isBusy && section != .home)
+        .sheet(isPresented: $showSetup) { SetupView() }
+        .onAppear {
+            // Чистая установка: про микрофон ещё не спрашивали.
+            if SetupStatus.shared.microphone == .undetermined { showSetup = true }
+        }
+        #if DEBUG
+        .task { observeDebugNavigation() }
+        #endif
+    }
+
+    #if DEBUG
+    /// Переходы из отладочной утилиты: нажать на экран симулятора скрипту
+    /// нечем, а посмотреть каждый раздел надо.
+    private func observeDebugNavigation() {
+        for index in 0..<5 {
+            KeyboardChannel.observe("com.pitenin.doka.debug.tab\(index)") {
+                homePath = NavigationPath()
+                showSetup = false
+                section = AppSection(rawValue: index) ?? .home
+            }
+        }
+        KeyboardChannel.observe("com.pitenin.doka.debug.settings") {
+            section = .home
+            homePath = NavigationPath([HomeRoute.settings])
+        }
+        KeyboardChannel.observe("com.pitenin.doka.debug.setup") { showSetup = true }
+    }
+    #endif
+}
+
+/// Куда уходят с главной.
+enum HomeRoute: Hashable {
+    case settings
+}
+
+private extension View {
+    /// Мини-капелька над панелью вкладок. В iOS 26.0 пустая плашка осталась бы
+    /// на экране навсегда, поэтому там её нет.
+    @ViewBuilder
+    func recordingAccessory(isShown: Bool) -> some View {
+        if #available(iOS 26.1, *) {
+            tabViewBottomAccessory(isEnabled: isShown) { MiniRecorder() }
+        } else {
+            self
+        }
+    }
+}

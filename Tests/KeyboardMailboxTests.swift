@@ -18,6 +18,13 @@ final class KeyboardMailboxTests: XCTestCase {
 
     private var mailbox: KeyboardMailbox { KeyboardMailbox(folder: folder, now: { self.time }) }
 
+    func testKeyboardMarksItselfReadyOnce() throws {
+        XCTAssertFalse(mailbox.isKeyboardReady)
+        try mailbox.markKeyboardReady()
+        XCTAssertTrue(mailbox.isKeyboardReady)
+        XCTAssertNoThrow(try mailbox.markKeyboardReady())
+    }
+
     func testEmptyMailboxGivesNothing() {
         XCTAssertNil(mailbox.freshRequest())
         XCTAssertNil(mailbox.takeReply())

@@ -1,0 +1,96 @@
+import SwiftUI
+
+/// Первые шаги: микрофон, клавиатура, дежурство и проба. Открывается сама при
+/// первом запуске, потом из карточки на главной и из настроек.
+struct SetupView: View {
+    @EnvironmentObject private var settings: SettingsStore
+    @EnvironmentObject private var standby: StandbyController
+    @ObservedObject private var setup = SetupStatus.shared
+    @Environment(\.dismiss) private var dismiss
+    @State private var sample = ""
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: DS.Spacing.stack) {
+                    header
+                    steps
+                    tryIt
+                }
+                .padding(.horizontal, DS.Spacing.screen)
+                .padding(.bottom, 24)
+            }
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom) {
+                if setup.isComplete {
+                    Button { dismiss() } label: { Text(L("common.done")).frame(maxWidth: .infinity) }
+                        .dsProminentButton()
+                        .padding(.horizontal, DS.Spacing.screen)
+                        .padding(.bottom, 8)
+                }
+            }
+            .toolbar {
+                if !setup.isComplete {
+                    ToolbarItem(placement: .topBarTrailing) { Button(L("setup.later")) { dismiss() } }
+                }
+            }
+            .dsScreen()
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 8) {
+            DokaBrandLogo(size: 84)
+                .padding(.bottom, 10)
+            Text(L("setup.title"))
+                .font(.title.bold())
+                .multilineTextAlignment(.center)
+            Text(L("setup.subtitle"))
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 10)
+    }
+
+    private var steps: some View {
+        Card {
+            StepRow(done: setup.microphoneGranted, title: L("setup.microphone.title"),
+                    subtitle: L("setup.microphone.subtitle")) {
+                Button(setup.microphone == .denied ? L("common.openSettings") : L("setup.allow")) {
+                    if setup.microphone == .denied { SystemSettings.open() } else { Task { await setup.requestMicrophone() } }
+                }
+                .dsProminentButton()
+                .controlSize(.small)
+            }
+            CardDivider()
+            StepRow(done: setup.keyboardReady, title: L("setup.keyboard.title"),
+                    subtitle: setup.keyboardAdded ? L("setup.keyboard.open") : L("setup.keyboard.subtitle")) {
+                Button(L("common.openSettings")) { SystemSettings.open() }
+                    .dsProminentButton()
+                    .controlSize(.small)
+            }
+            CardDivider()
+            StepRow(done: settings.keepAlive, title: L("setup.standby.title"), subtitle: L("setup.standby.subtitle")) {
+                Button(L("setup.standby.turnOn")) {
+                    settings.keepAlive = true
+                    standby.resume()
+                }
+                .dsProminentButton()
+                .controlSize(.small)
+                .disabled(!setup.microphoneGranted)
+            }
+        }
+    }
+
+    private var tryIt: some View {
+        Card(header: L("setup.try.title"), footer: L("setup.try.help")) {
+            TextField(L("setup.try.placeholder"), text: $sample, axis: .vertical)
+                .lineLimit(2...5)
+                .padding(.horizontal, DS.Spacing.cardPadding)
+                .padding(.vertical, 12)
+        }
+    }
+}

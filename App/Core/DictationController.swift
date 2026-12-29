@@ -20,12 +20,18 @@ final class DictationController: ObservableObject {
             if case .recording = self { return true }
             return false
         }
+
+        /// Идёт запись или распознавание.
+        var isBusy: Bool { isRecording || self == .transcribing }
     }
 
     @Published private(set) var state: State = .idle
     @Published var audioLevel: Float = 0
     /// Последний результат — его показывает экран диктовки.
     @Published private(set) var lastText: String?
+    /// Сколько диктовок приложение положило в буфер обмена. По смене числа
+    /// экран показывает «Скопировано».
+    @Published private(set) var copies = 0
     /// Готовность активного движка. Обновляется по событию, а не из тела вью:
     /// у сетевого движка внутри чтение Keychain, на каждый кадр это дорого.
     @Published private(set) var readiness: EngineReadiness = .preparing
@@ -89,6 +95,7 @@ final class DictationController: ObservableObject {
         #if DEBUG
         // Готовый результат на экране диктовки, для scripts/screenshots.sh.
         lastText = ProcessInfo.processInfo.environment["DOKA_DEMO_TEXT"]
+        showDemoState(ProcessInfo.processInfo.environment["DOKA_DEMO_STATE"])
         // Отладочный канал: прогон движка на синтезированной речи.
         KeyboardChannel.observe("com.pitenin.doka.debug.selftest") { [weak self] in
             guard let self else { return }
@@ -163,6 +170,25 @@ final class DictationController: ObservableObject {
     }
 
     #if DEBUG
+    /// Нарисованное состояние для снимков экрана: микрофон не включается,
+    /// голос изображает синус.
+    private func showDemoState(_ name: String?) {
+        switch name {
+        case "recording": state = .recording(startedAt: Date().addingTimeInterval(-12))
+        case "transcribing": state = .transcribing
+        case "error": state = .error(message: L("error.emptyText"))
+        default: return
+        }
+        Task { [weak self] in
+            var time = 0.0
+            while let self, !Task.isCancelled {
+                self.audioLevel = Float(0.62 + 0.3 * sin(time * 5) * sin(time * 1.7))
+                time += 1 / 30
+                try? await Task.sleep(for: .milliseconds(33))
+            }
+        }
+    }
+
     /// Результат самопроверки показываем там же, где результат диктовки.
     func reportSelfTest(_ result: String) {
         lastText = result
@@ -289,6 +315,7 @@ final class DictationController: ObservableObject {
             }
             lastText = text
             TextDelivery.deliver(text, origin: origin)
+            if origin == .inApp { copies += 1 }
             standby.extend()
             DebugLog.write("текст отдан, знаков: \(text.count), просила клавиатура: \(origin != .inApp)")
             transition(to: .idle)

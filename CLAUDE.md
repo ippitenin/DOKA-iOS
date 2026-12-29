@@ -24,7 +24,7 @@ DOKA для iPhone, голосовая диктовка: запись, расп�
 ./scripts/screenshots.sh            # экраны для README с придуманными диктовками
 ./scripts/sim.sh shot имя           # снимок симулятора
 swift scripts/make-appicon.swift    # иконка и логотип из design/Logo_DOKA.pdf
-xcrun simctl spawn booted scripts/dokactl/dokactl dictate|stop|selftest|bench|tab0…tab4
+xcrun simctl spawn booted scripts/dokactl/dokactl dictate|stop|selftest|bench|tab0…tab4|settings|setup
 ```
 
 `DOKA.xcodeproj` генерируется XcodeGen из `project.yml` и в git не входит. `dokactl` шлёт Darwin-уведомления изнутри
@@ -38,7 +38,7 @@ xcrun simctl spawn booted scripts/dokactl/dokactl dictate|stop|selftest|bench|ta
 |---|---|---|
 | Приложение | `App/` | Диктовка, история, файлы, статистика, настройки |
 | Клавиатура | `Keyboard/` | Кнопка микрофона и вставка ответа. Ни записи, ни распознавания: микрофон расширению запрещён, память ограничена десятками мегабайт |
-| Общее | `Shared/` | Сигналы, ящик App Group и конечный автомат кнопки |
+| Общее | `Shared/` | Сигналы, ящик App Group, конечный автомат кнопки и дизайн-система (`Shared/Design/`) |
 | Ядро | `App/Core/` | Запись, движки, хранилища, чистая логика |
 
 Ядро лежит прямо в таргете приложения. SPM-пакет потребовал бы `public` на каждом типе, а тесты и так видят внутренние
@@ -46,6 +46,18 @@ xcrun simctl spawn booted scripts/dokactl/dokactl dictate|stop|selftest|bench|ta
 
 Путь диктовки: `DictationController` → `AudioRecorder` (WAV 16 кГц mono) → `SpeechEngine` → `ReplacementEngine` →
 `TextDelivery`. Каждая смена состояния увеличивает `generation`, и опоздавшая задача распознавания уже ничего не трогает.
+
+## Дизайн
+
+Стиль и цвета общие с DOKA-macOS (`UI/DesignSystem/`), паспорт задачи и сверка функций лежат там же, в `DOCS/паспорта/`.
+
+- **Числа и цвета только из `DS`** (`Shared/Design/DesignTokens.swift`). Коралл на кнопках и заливках `DS.accent`, в тексте и значках `DS.accentText`: на светлой теме он темнее, иначе не читается.
+- **Стекло только через `glassSurface` и `glassCapsule`**, ленты карточек внутри `glassGroup`. При «Понижении прозрачности» карточки становятся непрозрачными сами.
+- **Экран начинается с `.dsScreen()`**: фирменный фон и прозрачные списки. Настройки собираются из `Card`, `CardRow`, `CardToggle`, `CardLink`, пояснения прячутся в «вопросик».
+- **Главная кнопка сплошная**, стекло мутит коралл.
+- **Капелька `RecordingDrop`** одна на приложение и клавиатуру. Шейдеры в `AuroraDrop.metal` скопированы с Mac, менять их только вместе.
+- **Анимация стоит денег.** Фон рисует 8 кадров в секунду и замирает вне экрана и в энергосбережении, слова на главной двигает Core Animation. В покое должно выходить до 3 % одного ядра.
+- Снимки состояний без микрофона: переменная `DOKA_DEMO_STATE=recording|transcribing|error` при запуске в симуляторе.
 
 ## Движки
 

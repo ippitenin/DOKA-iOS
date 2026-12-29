@@ -50,11 +50,11 @@ PY
   if [ "$lang" = ru ]; then region=ru_RU clock=true; else region=en_US clock=false; fi
   xcrun simctl spawn "$DEVICE" defaults write -g AppleICUForce24HourTime -bool "$clock"
   SIMCTL_CHILD_DOKA_DEMO_TEXT="$phrase" xcrun simctl launch "$DEVICE" "$BUNDLE" \
-    -AppleLanguages "($lang)" -AppleLocale "$region" -keepAlive YES >/dev/null
+    -AppleLanguages "($lang)" -AppleLocale "$region" -keepAlive YES -setupCardHidden YES >/dev/null
   sleep 5
-  for screen in "0 dictation" "1 history" "4 settings"; do
-    read -r tab title <<<"$screen"
-    xcrun simctl spawn "$DEVICE" "$CTL" "tab$tab" >/dev/null
+  for screen in "tab0 dictation" "tab1 history" "settings settings"; do
+    read -r target title <<<"$screen"
+    xcrun simctl spawn "$DEVICE" "$CTL" "$target" >/dev/null
     sleep 1.5
     xcrun simctl io "$DEVICE" screenshot "media/$title-$lang.png" >/dev/null 2>&1
     sips -Z 1200 "media/$title-$lang.png" >/dev/null

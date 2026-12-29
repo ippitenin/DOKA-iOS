@@ -30,6 +30,7 @@ struct DashboardView: View {
             }
             .padding()
         }
+        .dsScreen()
         .navigationTitle(L("tab.dashboard"))
     }
 }

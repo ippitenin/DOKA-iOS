@@ -26,6 +26,10 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        if hasFullAccess, let mailbox, !mailbox.isKeyboardReady {
+            try? mailbox.markKeyboardReady()
+            KeyboardChannel.post(KeyboardChannel.readyName)
+        }
         // Клавиатуру могли убрать или выгрузить, пока шло распознавание.
         // Берём только ответ на свою просьбу, буфер обмена не читаем.
         collectReply()
