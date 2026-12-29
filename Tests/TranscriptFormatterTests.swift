@@ -12,7 +12,7 @@ final class TranscriptFormatterTests: XCTestCase {
 
     private func result(_ segments: [TranscriptSegment], fullText: String = "") -> TranscriptResult {
         TranscriptResult(fullText: fullText, language: "ru", duration: 120,
-                         segments: segments, rawSegments: segments, words: [], llmOutput: nil)
+                         segments: segments, rawSegments: segments, words: [])
     }
 
     // MARK: - Чистый текст

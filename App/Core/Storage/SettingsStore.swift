@@ -238,20 +238,6 @@ final class SettingsStore: ObservableObject {
         defaults.set(data, forKey: key)
     }
 
-    // MARK: - Сетевой сервис
-
-    /// Историческое имя аккаунта: то же, что в macOS-версии.
-    var keychainAccount: String { "nexara-api-key" }
-
-    var apiKey: String? {
-        KeychainHelper.getAPIKey(account: keychainAccount)
-    }
-
-    var providerConfig: ProviderConfig? {
-        guard let endpoint = TranscriptionProvider.builtin.endpoint else { return nil }
-        return ProviderConfig(endpoint: endpoint, model: TranscriptionProvider.builtin.defaultModel)
-    }
-
     /// Язык для запроса: "auto" уходит как nil (сервер определит сам).
     var requestLanguage: String? {
         language == "auto" ? nil : language

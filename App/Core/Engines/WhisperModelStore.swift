@@ -58,10 +58,6 @@ final class WhisperModelStore: ObservableObject {
             && fm.fileExists(atPath: modelFolder.appendingPathComponent("TextDecoder.mlmodelc").path)
     }
 
-    var approxDownloadBytes: Int64 {
-        Self.variant.contains("large") ? 1_600_000_000 : 500_000_000
-    }
-
     // MARK: - Скачивание
 
     /// Возвращается, когда загрузка кончилась, чем бы она ни кончилась.
@@ -99,17 +95,6 @@ final class WhisperModelStore: ObservableObject {
         }
         downloadTask = task
         await task.value
-    }
-
-    func cancelDownload() {
-        downloadTask?.cancel()
-        downloadTask = nil
-    }
-
-    func remove() {
-        cancelDownload()
-        removePartial()
-        state = .notDownloaded
     }
 
     /// Огрызок недокачанной модели притворился бы готовой — сносим целиком.

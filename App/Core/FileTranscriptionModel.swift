@@ -161,22 +161,20 @@ final class FileTranscriptionModel: ObservableObject {
     }
 
     private func throughNexara(_ file: PickedFile) async throws -> UUID {
-        // Keychain может задуматься, главный поток в это время свободен.
-        let key = await Task.detached { KeychainHelper.getAPIKey(for: .builtin) }.value
-        guard let key, let config = SettingsStore.shared.providerConfig else {
+        // Связка ключей может задуматься, главный поток в это время свободен.
+        guard let key = await Task.detached(operation: { Nexara.apiKey }).value else {
             throw EngineError.notReady(.needsAPIKey)
         }
         try Task.checkCancellation()
         let id = begin(file, provider: "nexara")
         async let archive = Self.archive(file.url, id: id)
         do {
-            let client = FileTranscriptionClient()
-            let options = FileTranscriptionOptions(language: requestLanguage, diarize: diarize)
-            let job = try await client.submitAsync(fileURL: file.url, options: options, apiKey: key, config: config)
+            let client = NexaraClient(apiKey: key)
+            let job = try await client.submit(fileURL: file.url, language: requestLanguage, diarize: diarize)
             try Task.checkCancellation()
             store.setJobID(id, jobID: job)
             let deadline = Date().addingTimeInterval(TranscriptHistoryStore.serverResultLifetime)
-            let result = try await client.waitForResult(jobID: job, apiKey: key, config: config, detail: .server, deadline: deadline)
+            let result = try await client.result(of: job, deadline: deadline)
             await store.markDone(id, result: result, audioFileName: await archive)
         } catch {
             Self.discard(await archive)

@@ -9,7 +9,6 @@ struct StoredTranscript: Codable, Equatable {
     let duration: Double?
     let rawSegments: [TranscriptSegment]
     let words: [TranscriptWord]
-    let llmOutput: String?
 
     init(_ result: TranscriptResult) {
         fullText = result.fullText
@@ -17,7 +16,6 @@ struct StoredTranscript: Codable, Equatable {
         duration = result.duration
         rawSegments = result.rawSegments
         words = result.words
-        llmOutput = result.llmOutput
     }
 
     /// Спикеры в порядке появления.
@@ -31,8 +29,7 @@ struct StoredTranscript: Codable, Equatable {
     /// `withDetail`, что и живой ответ сервера.
     func toResult(detail: TimestampDetail) -> TranscriptResult {
         TranscriptResult(fullText: fullText, language: language, duration: duration,
-                         segments: rawSegments, rawSegments: rawSegments, words: words,
-                         llmOutput: llmOutput).withDetail(detail)
+                         segments: rawSegments, rawSegments: rawSegments, words: words).withDetail(detail)
     }
 }
 
@@ -238,20 +235,12 @@ final class TranscriptHistoryStore: ObservableObject {
             }
             recoverable.append((record.id, jobID, deadline))
         }
-        guard !recoverable.isEmpty,
-              let endpoint = TranscriptionProvider.builtin.endpoint else { return }
-        // Credentials всегда builtin, а не текущего сервиса: незавершённая
-        // async-задача — нексаровская, даже если пользователь уже
-        // переключился на кастомный пресет.
-        let config = ProviderConfig(endpoint: endpoint,
-                                    model: TranscriptionProvider.builtin.defaultModel)
+        guard !recoverable.isEmpty else { return }
 
         Task { [weak self] in
-            // Ключ читается лениво и ВНЕ главного потока: Keychain может
-            // показать диалог подтверждения (например, после пересборки
-            // с новой подписью), и синхронное чтение в пути запуска
-            // заморозило бы всё приложение до ответа пользователя.
-            let apiKey = await Task.detached { KeychainHelper.getAPIKey(for: .builtin) }.value
+            // Ключ читаем вне главного потока: Связка ключей может задуматься, и
+            // запуск приложения ждал бы её.
+            let apiKey = await Task.detached { Nexara.apiKey }.value
             guard let self, !Task.isCancelled else { return }
             guard let apiKey else {
                 for item in recoverable {
@@ -267,11 +256,7 @@ final class TranscriptHistoryStore: ObservableObject {
                     try? await Task.sleep(for: .seconds(delay))
                     guard !Task.isCancelled else { return }
                     do {
-                        // Детализация не важна: в StoredTranscript уходят только
-                        // rawSegments/words, нарезка выполняется при открытии.
-                        let result = try await FileTranscriptionClient().waitForResult(
-                            jobID: item.jobID, apiKey: apiKey, config: config,
-                            detail: .server, deadline: item.deadline)
+                        let result = try await NexaraClient(apiKey: apiKey).result(of: item.jobID, deadline: item.deadline)
                         guard !Task.isCancelled else { return }
                         await self?.markDone(item.id, result: result)
                     } catch {

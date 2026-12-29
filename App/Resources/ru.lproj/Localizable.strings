@@ -4,7 +4,6 @@
 /* Ошибки */
 "error.saveRecordingFailed" = "Не удалось сохранить запись";
 "error.noAPIKey" = "Не задан API-ключ — откройте настройки";
-"error.notConfigured" = "Не указан адрес сервиса распознавания";
 "error.invalidKey" = "Неверный API-ключ";
 "error.noFunds" = "Недостаточно средств на счёте сервиса распознавания";
 "error.rateLimited" = "Превышен лимит запросов, попробуйте позже";
@@ -17,8 +16,6 @@
 "transcribe.local.noAudioTrack" = "В файле нет звуковой дорожки";
 
 /* Сервисы распознавания */
-"provider.builtin" = "Встроенный (рекомендуется)";
-"provider.custom" = "Свой сервис";
 
 /* Языки распознавания */
 "lang.auto" = "Автоопределение";
@@ -50,18 +47,7 @@
 "common.cancel" = "Отмена";
 
 /* Секция «Транскрибация» */
-"transcribe.diarizeSetting.general" = "Стандартная";
-"transcribe.diarizeSetting.telephonic" = "Телефонный звонок";
-"transcribe.roles.error.empty" = "Укажите хотя бы одну роль";
-"transcribe.roles.error.tooMany" = "Не больше 10 ролей (сейчас %d)";
-"transcribe.roles.error.nameTooLong" = "Роль «%@» длиннее 64 символов";
-"transcribe.roles.error.duplicate" = "Роль «%@» повторяется";
 "transcribe.speaker.unknownName" = "Неизвестный %d";
-"transcribe.detail.server" = "Как отдаёт сервер";
-"transcribe.detail.coarse" = "Крупно (~60 с)";
-"transcribe.detail.medium" = "Средне (~30 с)";
-"transcribe.detail.fine" = "Мелко (~10 с)";
-"transcribe.detail.help" = "Насколько мелко резать текст на фрагменты с тайм-кодами. Нарезка выполняется локально по границам предложений — уровень можно менять и на готовом результате, без повторного запроса. «Как отдаёт сервер» — без нарезки: при диаризации сегменты могут длиться минутами.";
 "transcribe.speaker.unknown" = "Спикер";
 "transcribe.speaker.name" = "Спикер %d";
 "transcribe.error.readFailed" = "Не удалось прочитать файл";
@@ -77,7 +63,6 @@
 "engine.whisper" = "Whisper";
 "error.engineNotReady" = "Движок распознавания не готов";
 "error.modelNotDownloaded" = "Модель не скачана";
-"error.needsIOS26" = "Нужна iOS 26 или новее";
 "dictation.transcribing" = "Распознаю…";
 "dictation.copied" = "Текст в буфере обмена";
 "error.busy" = "DOKA занята другой диктовкой";

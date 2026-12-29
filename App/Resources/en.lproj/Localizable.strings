@@ -4,7 +4,6 @@
 /* Errors */
 "error.saveRecordingFailed" = "Could not save the recording";
 "error.noAPIKey" = "API key is not set — open the settings";
-"error.notConfigured" = "Transcription service URL is not set";
 "error.invalidKey" = "Invalid API key";
 "error.noFunds" = "Insufficient funds on the transcription service account";
 "error.rateLimited" = "Request limit exceeded, try again later";
@@ -17,8 +16,6 @@
 "transcribe.local.noAudioTrack" = "The file has no audio track";
 
 /* Transcription providers */
-"provider.builtin" = "Built-in (recommended)";
-"provider.custom" = "Custom service";
 
 /* Transcription languages */
 "lang.auto" = "Auto-detect";
@@ -50,18 +47,7 @@
 "common.cancel" = "Cancel";
 
 /* Transcribe Audio section */
-"transcribe.diarizeSetting.general" = "Standard";
-"transcribe.diarizeSetting.telephonic" = "Phone call";
-"transcribe.roles.error.empty" = "Provide at least one role";
-"transcribe.roles.error.tooMany" = "No more than 10 roles (currently %d)";
-"transcribe.roles.error.nameTooLong" = "Role “%@” is longer than 64 characters";
-"transcribe.roles.error.duplicate" = "Role “%@” is duplicated";
 "transcribe.speaker.unknownName" = "Unknown %d";
-"transcribe.detail.server" = "As returned by server";
-"transcribe.detail.coarse" = "Coarse (~60 s)";
-"transcribe.detail.medium" = "Medium (~30 s)";
-"transcribe.detail.fine" = "Fine (~10 s)";
-"transcribe.detail.help" = "How finely the text is chopped into timestamped fragments. Splitting happens locally at sentence boundaries — you can change the level on a finished result, with no extra request. “As returned by server” disables splitting: with diarization, segments may run for minutes.";
 "transcribe.speaker.unknown" = "Speaker";
 "transcribe.speaker.name" = "Speaker %d";
 "transcribe.error.readFailed" = "Could not read the file";
@@ -77,7 +63,6 @@
 "engine.whisper" = "Whisper";
 "error.engineNotReady" = "Speech engine is not ready";
 "error.modelNotDownloaded" = "Model is not downloaded";
-"error.needsIOS26" = "Requires iOS 26 or newer";
 "dictation.transcribing" = "Transcribing…";
 "dictation.copied" = "Text copied to clipboard";
 "error.busy" = "DOKA is busy with another dictation";

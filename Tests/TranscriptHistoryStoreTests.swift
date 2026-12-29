@@ -18,7 +18,7 @@ final class TranscriptHistoryStoreTests: XCTestCase {
                         TranscriptSegment(speaker: "speaker_0", start: 2, end: 4, text: "Нет."),
                         TranscriptSegment(speaker: "speaker_1", start: 4, end: 6, text: "Да.")]
         return TranscriptResult(fullText: "Да. Нет. Да.", language: "ru", duration: nil, segments: segments,
-                                rawSegments: segments, words: [], llmOutput: nil)
+                                rawSegments: segments, words: [])
     }()
 
     private func body(_ id: UUID) -> URL { folder.appendingPathComponent("transcripts/\(id.uuidString).json") }

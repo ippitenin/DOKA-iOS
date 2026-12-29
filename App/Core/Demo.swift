@@ -88,7 +88,7 @@ enum Demo {
         let whole = TranscriptSegment(speaker: nil, start: segments[0].start, end: segments[23].end,
                                       text: segments.map(\.text).joined(separator: " "))
         return StoredTranscript(TranscriptResult(fullText: whole.text, language: "ru", duration: whole.end, segments: [],
-                                                 rawSegments: speakers > 0 ? segments : [whole], words: words, llmOutput: nil))
+                                                 rawSegments: speakers > 0 ? segments : [whole], words: words))
     }
 
     /// Тишина вместо звука: плееру хватает, тестам не мешает.

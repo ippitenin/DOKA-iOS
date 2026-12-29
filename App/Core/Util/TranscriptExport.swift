@@ -74,14 +74,14 @@ extension TranscriptResult {
             }
         }
         return TranscriptResult(fullText: fullText, language: language, duration: duration, segments: named(segments),
-                                rawSegments: named(rawSegments), words: words, llmOutput: llmOutput)
+                                rawSegments: named(rawSegments), words: words)
     }
 
     /// Своя нарезка, мимо уровней `TimestampDetail`.
     func split(_ config: TranscriptSegmentSplitter.Config) -> TranscriptResult {
         TranscriptResult(fullText: fullText, language: language, duration: duration,
                          segments: TranscriptSegmentSplitter.split(segments: rawSegments, words: words, config: config),
-                         rawSegments: rawSegments, words: words, llmOutput: llmOutput)
+                         rawSegments: rawSegments, words: words)
     }
 }
 

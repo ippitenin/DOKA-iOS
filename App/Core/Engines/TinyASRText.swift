@@ -61,7 +61,7 @@ enum TinyASRText {
         let paragraphs = TranscriptSegmentSplitter.split(segments: segments, words: speech.words)
         return TranscriptResult(fullText: paragraphs.map(\.text).joined(separator: "\n\n"), language: speech.language,
                                 duration: duration, segments: paragraphs, rawSegments: segments,
-                                words: speech.words, llmOutput: nil)
+                                words: speech.words)
     }
 }
 

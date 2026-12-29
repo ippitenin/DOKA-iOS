@@ -322,7 +322,7 @@ private actor TinyASRRuntime {
         var bytes = [CChar](repeating: 0, count: 512)
 
         var error: EngineError {
-            systemLog("tinyasr отказал: %@", String(cString: bytes))
+            systemLog("tinyasr отказал: \(String(cString: bytes))")
             return .notReady(.failed(L("error.engineNotReady")))
         }
     }

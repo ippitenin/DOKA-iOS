@@ -81,7 +81,7 @@ final class FileTranscriptionTests: XCTestCase {
         let segments = [TranscriptSegment(speaker: "speaker_0", start: 0, end: 2, text: "Привет."),
                         TranscriptSegment(speaker: "speaker_1", start: 2, end: 4, text: "Здравствуй.")]
         return StoredTranscript(TranscriptResult(fullText: "Привет. Здравствуй.", language: "ru", duration: 4, segments: segments,
-                                                 rawSegments: segments, words: [], llmOutput: nil))
+                                                 rawSegments: segments, words: []))
     }
 
     func testSpeakerNamesReachEveryFormat() {

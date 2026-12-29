@@ -113,7 +113,7 @@ struct EngineView: View {
     private func saveKey() {
         let key = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return }
-        keySaved = KeychainHelper.setAPIKey(key, account: settings.keychainAccount)
+        keySaved = Nexara.saveAPIKey(key)
         Haptics.play(keySaved ? .success : .error)
         guard keySaved else { return }
         keyDraft = ""

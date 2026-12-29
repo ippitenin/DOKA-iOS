@@ -146,7 +146,7 @@ final class TranscriptSegmentSplitterTests: XCTestCase {
         let words = longWords(count: 120)
         let raw = [segment("речь", 0, 120)]
         let result = TranscriptResult(fullText: "речь", language: "ru", duration: 120,
-                                      segments: raw, rawSegments: raw, words: words, llmOutput: nil)
+                                      segments: raw, rawSegments: raw, words: words)
         let once = result.withDetail(.fine)
         let twice = once.withDetail(.fine)
         XCTAssertEqual(once.segments, twice.segments)
@@ -157,7 +157,7 @@ final class TranscriptSegmentSplitterTests: XCTestCase {
         let words = longWords(count: 120)
         let raw = [segment("речь", 0, 120)]
         let result = TranscriptResult(fullText: "речь", language: "ru", duration: 120,
-                                      segments: raw, rawSegments: raw, words: words, llmOutput: nil)
+                                      segments: raw, rawSegments: raw, words: words)
         XCTAssertEqual(result.withDetail(.fine).withDetail(.server).segments, raw)
     }
 

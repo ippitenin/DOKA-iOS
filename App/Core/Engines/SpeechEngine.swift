@@ -7,7 +7,7 @@ import Foundation
 enum SpeechEngineID: String, CaseIterable, Identifiable {
     case tinyASR       // модель внутри приложения, работает сразу и в фоне
     case nexara        // сетевой сервис
-    case appleSpeech   // системный on-device, iOS 26+
+    case appleSpeech   // системный, считает на телефоне
     case whisperKit    // локальная модель Whisper
 
     var id: String { rawValue }
@@ -40,7 +40,7 @@ enum EngineReadiness: Equatable {
     case needsDownload                // модель или языковой ассет не скачаны
     case downloading(Double)
     case preparing                    // компиляция модели под чип
-    case unsupported(String)          // например, Apple-движок на iOS < 26
+    case unsupported(String)          // например, движок Apple в симуляторе
     case failed(String)
 
     var isReady: Bool { self == .ready }
@@ -109,11 +109,7 @@ enum SpeechEngineFactory {
         case .nexara:
             engine = NexaraEngine()
         case .appleSpeech:
-            if #available(iOS 26.0, *) {
-                engine = AppleSpeechEngine()
-            } else {
-                engine = UnavailableEngine(id: .appleSpeech, reason: L("error.needsIOS26"))
-            }
+            engine = AppleSpeechEngine()
         case .whisperKit:
             engine = WhisperKitEngine()
         }
@@ -124,23 +120,4 @@ enum SpeechEngineFactory {
     static func releaseAll() {
         cache.values.forEach { $0.release() }
     }
-}
-
-/// Заглушка для движка, недоступного на этом устройстве или ещё не сделанного.
-@MainActor
-final class UnavailableEngine: SpeechEngine {
-    let id: SpeechEngineID
-    private let reason: String
-
-    init(id: SpeechEngineID, reason: String) {
-        self.id = id
-        self.reason = reason
-    }
-
-    var readiness: EngineReadiness { .unsupported(reason) }
-    func prepare() async throws { throw EngineError.notReady(readiness) }
-    func transcribe(wavURL: URL, language: String?) async throws -> DictationOutput {
-        throw EngineError.notReady(readiness)
-    }
-    func release() {}
 }
