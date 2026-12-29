@@ -92,8 +92,9 @@ final class FileTranscriptionModel: ObservableObject {
                 guard !Task.isCancelled else { return }
                 finish(.done(id), .success)
             } catch {
-                dropPending()
+                // Отменённую уже убрал `cancel`, а сейчас может идти следующая.
                 guard !Task.isCancelled else { return }
+                dropPending()
                 finish(.failed(error.localizedDescription), .error)
             }
         }
@@ -146,11 +147,16 @@ final class FileTranscriptionModel: ObservableObject {
         let id = begin(file, provider: FileTranscriptRecord.localProvider)
         // Копия для плеера готовится рядом с распознаванием и успевает раньше.
         async let archive = AudioStore.files.encode(wavURL: audio.url, recordID: id)
-        let speech = try await engine.transcribeFile(wavURL: audio.url, language: requestLanguage) { [weak self] share in
-            Task { @MainActor in self?.advance(share, id) }
+        do {
+            let speech = try await engine.transcribeFile(wavURL: audio.url, language: requestLanguage) { [weak self] share in
+                Task { @MainActor in self?.advance(share, id) }
+            }
+            await store.markDone(id, result: TinyASRText.transcript(speech, duration: audio.duration),
+                                 audioFileName: await archive)
+        } catch {
+            Self.discard(await archive)
+            throw error
         }
-        await store.markDone(id, result: TinyASRText.transcript(speech, duration: audio.duration),
-                             audioFileName: await archive)
         return id
     }
 
@@ -160,18 +166,28 @@ final class FileTranscriptionModel: ObservableObject {
         guard let key, let config = SettingsStore.shared.providerConfig else {
             throw EngineError.notReady(.needsAPIKey)
         }
+        try Task.checkCancellation()
         let id = begin(file, provider: "nexara")
         async let archive = Self.archive(file.url, id: id)
-        let client = FileTranscriptionClient()
-        let job = try await client.submitAsync(fileURL: file.url,
-                                               options: FileTranscriptionOptions(language: requestLanguage, diarize: diarize),
-                                               apiKey: key, config: config)
-        try Task.checkCancellation()
-        store.setJobID(id, jobID: job)
-        let result = try await client.waitForResult(jobID: job, apiKey: key, config: config, detail: .server,
-                                                    deadline: Date().addingTimeInterval(TranscriptHistoryStore.serverResultLifetime))
-        await store.markDone(id, result: result, audioFileName: await archive)
+        do {
+            let client = FileTranscriptionClient()
+            let options = FileTranscriptionOptions(language: requestLanguage, diarize: diarize)
+            let job = try await client.submitAsync(fileURL: file.url, options: options, apiKey: key, config: config)
+            try Task.checkCancellation()
+            store.setJobID(id, jobID: job)
+            let deadline = Date().addingTimeInterval(TranscriptHistoryStore.serverResultLifetime)
+            let result = try await client.waitForResult(jobID: job, apiKey: key, config: config, detail: .server, deadline: deadline)
+            await store.markDone(id, result: result, audioFileName: await archive)
+        } catch {
+            Self.discard(await archive)
+            throw error
+        }
         return id
+    }
+
+    /// Звук записи, которой не будет.
+    private static func discard(_ audioFileName: String?) {
+        if let audioFileName { AudioStore.files.removeFile(named: audioFileName) }
     }
 
     /// Контейнеры, которых iPhone не знает, сервер расшифрует, а слушать их негде.

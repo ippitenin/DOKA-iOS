@@ -314,7 +314,7 @@
 "files.place" = "Where to transcribe";
 "files.place.device" = "On iPhone";
 "files.place.device.note" = "No internet, no charge. Understands Russian, English and Ukrainian, doesn't tell speakers apart.";
-"files.place.nexara.note" = "Over the internet, at Nexara rates. Tells speakers apart. Needs a key, set it in Settings.";
+"files.place.nexara.note" = "Over the internet, at Nexara rates. Tells speakers apart. The key is set in Settings.";
 "files.diarize.nexaraOnly" = "Nexara only";
 "files.detail.coarse" = "Coarse";
 "files.detail.medium" = "Medium";
@@ -338,5 +338,5 @@
 "transcribe.format.timestamps" = "With timestamps";
 "transcribe.format.srt" = "SRT subtitles";
 "transcribe.format.vtt" = "VTT subtitles";
-"files.place.device.short" = "No internet. Doesn't tell speakers apart";
-"files.place.nexara.short" = "Over the internet. Tells speakers apart";
+"files.place.device.short" = "Offline. Doesn't tell speakers apart";
+"files.place.nexara.short" = "Online. Tells speakers apart";

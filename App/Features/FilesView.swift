@@ -26,7 +26,7 @@ struct FilesView: View {
                     .accessibilityIdentifier("library.title")
                 if records.isEmpty {
                     EmptyState(symbol: "books.vertical", text: L("library.empty"))
-                        .padding(.vertical, DS.Spacing.l)
+                        .padding(.vertical, DS.Spacing.s)
                 }
                 ForEach(records) { record in
                     LibraryRow(record: record) { opened = record.id }
@@ -89,24 +89,27 @@ private struct FileCard: View {
     }
 
     var body: some View {
-        VStack(spacing: DS.Spacing.m) {
-            icon.frame(height: DS.touch)
+        VStack(spacing: DS.Spacing.s) {
+            icon.frame(height: DS.Spacing.xxl)
             VStack(spacing: DS.Spacing.xs) {
                 Text(model.file?.name ?? L("files.title"))
                     .font(.headline)
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .accessibilityIdentifier("excerpt")
-                Text(detail)
-                    .font(.subheadline.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2, reservesSpace: true)
-                    .accessibilityIdentifier("files.detail")
+                // Место занято под самую длинную из обычных подписей.
+                ZStack(alignment: .top) {
+                    ForEach([L("files.formats"), L("files.progress", 100)], id: \.self) { Text($0).hidden() }
+                    Text(detail).accessibilityIdentifier("files.detail")
+                }
+                .font(.subheadline.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
             ProgressView(value: progress ?? 0)
                 .tint(DS.accent)
+                .padding(.bottom, DS.Spacing.xs)
                 .opacity(progress == nil ? 0 : 1)
                 .accessibilityHidden(progress == nil)
             button
@@ -173,7 +176,7 @@ private struct FileCard: View {
     }
 
     private func action(_ title: String, _ perform: @escaping () -> Void) -> some View {
-        Button(action: perform) { Text(title).lineLimit(1).frame(maxWidth: .infinity) }
+        Button(action: perform) { Text(title).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity) }
             .accessibilityIdentifier("files.action")
     }
 
@@ -206,36 +209,16 @@ private struct PlaceRow: View {
 
     var body: some View {
         Button(action: open) {
-            HStack(spacing: DS.Spacing.m) {
-                IconTile(symbol: onDevice ? "iphone" : "cloud.fill", color: DS.Tile.service)
-                ZStack(alignment: .leading) {
-                    text(L("files.place.device"), L("files.place.device.short"), isShown: onDevice)
-                    text("Nexara", L("files.place.nexara.short"), isShown: !onDevice)
-                }
-                Spacer(minLength: DS.Spacing.s)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(DS.accentText)
-            }
-            .padding(.horizontal, DS.Spacing.cardPadding)
-            .padding(.vertical, DS.Spacing.m)
-            .frame(minHeight: 64)
-            .glassSurface(interactive: true)
-            .contentShape(Rectangle())
+            CardLink(title: onDevice ? L("files.place.device") : "Nexara",
+                     icon: IconTile(symbol: onDevice ? "iphone" : "cloud.fill", color: DS.Tile.service),
+                     subtitle: onDevice ? L("files.place.device.short") : L("files.place.nexara.short"))
+                .glassSurface(interactive: true)
         }
         .buttonStyle(.plain)
         .disabled(model.isRunning)
         .opacity(model.isRunning ? 0.5 : 1)
-        .accessibilityLabel("\(L("files.place")), \(onDevice ? L("files.place.device") : "Nexara")")
+        .accessibilityHint(L("files.place"))
         .accessibilityIdentifier("files.place")
-    }
-
-    private func text(_ title: String, _ subtitle: String, isShown: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-            Text(subtitle).font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-        }
-        .opacity(isShown ? 1 : 0)
     }
 }
 
@@ -336,7 +319,6 @@ private struct LibraryRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(record.displayTitle)
                         .lineLimit(1)
-                        .truncationMode(.middle)
                         .accessibilityIdentifier("excerpt")
                     Text(record.meta)
                         .font(.footnote.monospacedDigit())
@@ -410,15 +392,16 @@ struct NameAlert<Item>: ViewModifier {
     let placeholder: String
     let name: (Item) -> String
     let save: (Item, String) -> Void
-    @State private var draft = ""
+    /// `nil`, пока человек ничего не ввёл: поле показывает нынешнее имя.
+    @State private var draft: String?
 
     func body(content: Content) -> some View {
         content
             .alert(title, isPresented: Binding(get: { item != nil }, set: { if !$0 { item = nil } }), presenting: item) { item in
-                TextField(placeholder, text: $draft)
-                Button(L("transcribe.edits.save")) { save(item, draft) }
+                TextField(placeholder, text: Binding(get: { draft ?? name(item) }, set: { draft = $0 }))
+                Button(L("transcribe.edits.save")) { if let draft { save(item, draft) } }
                 Button(L("common.cancel"), role: .cancel) {}
             }
-            .onChange(of: item.map(name)) { _, name in if let name { draft = name } }
+            .onChange(of: item == nil) { _, _ in draft = nil }
     }
 }

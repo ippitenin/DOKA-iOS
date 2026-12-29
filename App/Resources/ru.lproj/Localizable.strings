@@ -314,7 +314,7 @@
 "files.place" = "Где распознавать";
 "files.place.device" = "На iPhone";
 "files.place.device.note" = "Без интернета и без оплаты. Понимает русский, английский и украинский, спикеров не различает.";
-"files.place.nexara.note" = "Через интернет, по тарифу Nexara. Различает спикеров. Нужен ключ, он задаётся в Настройках.";
+"files.place.nexara.note" = "Через интернет, по тарифу Nexara. Различает спикеров. Ключ задаётся в Настройках.";
 "files.diarize.nexaraOnly" = "Только в Nexara";
 "files.detail.coarse" = "Крупно";
 "files.detail.medium" = "Средне";
@@ -338,5 +338,5 @@
 "transcribe.format.timestamps" = "С тайм-кодами";
 "transcribe.format.srt" = "Субтитры SRT";
 "transcribe.format.vtt" = "Субтитры VTT";
-"files.place.device.short" = "Без интернета. Спикеров не различает";
-"files.place.nexara.short" = "Через интернет. Различает спикеров";
+"files.place.device.short" = "Офлайн. Спикеров не различает";
+"files.place.nexara.short" = "По сети. Различает спикеров";

@@ -18,6 +18,8 @@ struct TranscriptView: View {
     @State private var segments: [TranscriptSegment] = []
     @State private var exports: [TranscriptExport: URL] = [:]
     @State private var follows = true
+    @State private var tapped: Int?
+    @State private var bottomInset: CGFloat = 0
     @State private var renaming: FileTranscriptRecord?
     @State private var deleting: FileTranscriptRecord?
     @State private var speaker: String?
@@ -40,7 +42,7 @@ struct TranscriptView: View {
         .navigationTitle(L("library.record"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if let record { toolbar(record) } }
-        .safeAreaBar(edge: .bottom, spacing: 0) {
+        .safeAreaInset(edge: .bottom, spacing: 0) {
             if let record, let audioURL {
                 TranscriptPlayer(url: audioURL, id: id, duration: record.duration ?? 0)
             }
@@ -71,7 +73,7 @@ struct TranscriptView: View {
                     controls
                     ForEach(Array(segments.enumerated()), id: \.offset) { index, segment in
                         SegmentRow(segment: segment, speaker: speakerLabel(segment, record),
-                                   isActive: follower.index == index, canPlay: audioURL != nil) { play(segment) }
+                                   isActive: follower.index == index, canPlay: audioURL != nil) { play(segment, index) }
                             .id(index)
                     }
                 }
@@ -79,12 +81,27 @@ struct TranscriptView: View {
                 .padding(.vertical, DS.Spacing.s)
             }
             .scrollIndicators(.hidden)
+            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
+            .mask { fade }
             .onScrollPhaseChange { _, phase in if phase == .interacting { follows = false } }
             .onChange(of: follower.index) { _, index in
-                guard follows, let index, RecordingPlayer.shared.isPlaying else { return }
-                withAnimation(reduceMotion ? nil : DS.Anim.section) { proxy.scrollTo(index, anchor: .center) }
+                // Нажатый фрагмент из-под пальца не уезжает, а следующий
+                // показываем, только если его не видно.
+                defer { tapped = nil }
+                guard follows, let index, index != tapped, RecordingPlayer.shared.isPlaying else { return }
+                withAnimation(reduceMotion ? nil : DS.Anim.section) { proxy.scrollTo(index) }
             }
         }
+    }
+
+    /// Текст растворяется над плеером, иначе из-под стекла торчат обрывки строк.
+    private var fade: some View {
+        VStack(spacing: 0) {
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: DS.Spacing.xxl)
+            Color.clear.frame(height: audioURL == nil ? 0 : max(0, bottomInset - DS.Spacing.l))
+        }
+        .ignoresSafeArea()
     }
 
     private func header(_ record: FileTranscriptRecord) -> some View {
@@ -125,10 +142,17 @@ struct TranscriptView: View {
     /// Детализация и «Скопировать» над текстом.
     private var controls: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.m) {
-            HStack {
-                Text(L("transcribe.result.title")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: DS.Spacing.s)
-                CopyButton(text: plainText)
+            // При крупном шрифте кнопка встаёт под заголовком.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: DS.Spacing.s) {
+                    textTitle
+                    Spacer(minLength: 0)
+                    CopyButton(text: plainText)
+                }
+                VStack(alignment: .leading, spacing: DS.Spacing.s) {
+                    textTitle
+                    CopyButton(text: plainText)
+                }
             }
             Picker(L("transcribe.detail"), selection: $detail) {
                 Text(L("files.detail.coarse")).tag(TimestampDetail.coarse)
@@ -145,6 +169,10 @@ struct TranscriptView: View {
         .padding(.bottom, DS.Spacing.s)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("transcript.controls")
+    }
+
+    private var textTitle: some View {
+        Text(L("transcribe.result.title")).font(.title3.bold()).fixedSize().accessibilityAddTraits(.isHeader)
     }
 
     private var plainText: String {
@@ -201,8 +229,9 @@ struct TranscriptView: View {
         follower.follow(id, starts: segments.map(\.start))
     }
 
-    private func play(_ segment: TranscriptSegment) {
+    private func play(_ segment: TranscriptSegment, _ index: Int) {
         guard let audioURL else { return }
+        if follower.index != index { tapped = index }
         follows = true
         RecordingPlayer.shared.play(url: audioURL, recordID: id, from: segment.start)
     }
@@ -251,6 +280,7 @@ private struct SegmentRow: View {
                 Text(segment.text)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("hyphenated")
             }
             .padding(DS.Spacing.m)
             .frame(maxWidth: .infinity, minHeight: DS.touch, alignment: .leading)

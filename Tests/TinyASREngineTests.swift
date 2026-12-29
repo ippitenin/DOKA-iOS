@@ -102,16 +102,42 @@ final class TinyASREngineTests: XCTestCase {
         } catch EngineError.emptyResult {}
     }
 
-    /// Диктовка посреди файла ждёт один кусок и файл не портит.
-    func testDictationGoesAheadOfFile() async throws {
-        let phrase = try await speech("Проверка связи, раз, два, три")
-        let long = FileManager.default.temporaryDirectory.appendingPathComponent("doka-test-\(UUID().uuidString).wav")
-        files.append(long)
-        let writer = try WavWriter(url: long)
+    /// Фраза шестьдесят раз подряд, с паузой в секунду.
+    private func longFile(of phrase: URL) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("doka-test-\(UUID().uuidString).wav")
+        files.append(url)
+        let writer = try WavWriter(url: url)
         let pcm = try Data(contentsOf: phrase).dropFirst(44)
         for _ in 0..<60 { writer.append(pcm + Data(count: WavWriter.bytesPerSecond)) }
         try writer.finalize()
+        return url
+    }
 
+    /// Отмена настоящей расшифровки: файл остаётся выбранным, в библиотеке и на
+    /// диске ничего.
+    func testCancelledFileLeavesNothing() async throws {
+        let model = FileTranscriptionModel.shared
+        let store = TranscriptHistoryStore.shared
+        let before = store.records.map(\.id)
+        model.choose(try longFile(of: try await speech("Проверка связи, раз, два, три")))
+        model.start()
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline, model.runningID == nil || model.phase == .running(0) { try await Task.sleep(for: .milliseconds(5)) }
+        let id = try XCTUnwrap(model.runningID)
+        XCTAssertTrue(model.isRunning)
+        model.cancel()
+        XCTAssertEqual(model.phase, .picked)
+        XCTAssertEqual(store.records.map(\.id), before)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(model.phase, .picked, "отменённая расшифровка вернулась")
+        XCTAssertNil(AudioStore.files.url(forFileName: AudioStore.fileName(for: id)))
+        model.clear()
+    }
+
+    /// Диктовка посреди файла ждёт один кусок и файл не портит.
+    func testDictationGoesAheadOfFile() async throws {
+        let phrase = try await speech("Проверка связи, раз, два, три")
+        let long = try longFile(of: phrase)
         let engine = TinyASREngine()
         try await engine.prepare()
         let started = expectation(description: "файл пошёл")

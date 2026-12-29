@@ -116,6 +116,9 @@ final class TranscriptHistoryStore: ObservableObject {
     /// удаление записи отменяет её опрос.
     private var recoveryTasks: [UUID: Task<Void, Never>] = [:]
 
+    /// Второй вызов принял бы идущую расшифровку за прерванную.
+    private var hasResumed = false
+
     init(folder: URL) {
         fileURL = folder.appendingPathComponent(Self.fileName)
         bodies = folder.appendingPathComponent("transcripts", isDirectory: true)
@@ -150,6 +153,7 @@ final class TranscriptHistoryStore: ObservableObject {
         let written = await Task.detached(priority: .userInitiated) { Self.write(stored, to: url) }.value
         guard record(id) != nil else {      // удалили, пока писали
             try? FileManager.default.removeItem(at: url)
+            if let audioFileName { AudioStore.files.removeFile(named: audioFileName) }
             return
         }
         guard written else { return markError(id, message: L("files.error.save")) }
@@ -213,6 +217,8 @@ final class TranscriptHistoryStore: ObservableObject {
     /// в фоне, результат попадает только в стор (фаза контроллера остаётся
     /// idle — пользователь открывает запись из списка).
     func resumePendingJobs() {
+        guard !hasResumed else { return }
+        hasResumed = true
         let pending = records.filter { $0.status == .inProgress }
         guard !pending.isEmpty else { return }
 
