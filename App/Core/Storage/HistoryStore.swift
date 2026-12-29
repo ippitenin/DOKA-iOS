@@ -6,7 +6,7 @@ import Foundation
 /// Старый `history.json` без них декодируется штатно (Optional → синтезированный
 /// `decodeIfPresent`), новые записи их заполняют. Поля `id/text/date/duration/language`
 /// трогать нельзя — их читает бэкфилл `StatsStore`.
-struct TranscriptionRecord: Codable, Identifiable, Equatable {
+struct TranscriptionRecord: Codable, Identifiable, Hashable {
     let id: UUID
     let text: String
     let date: Date

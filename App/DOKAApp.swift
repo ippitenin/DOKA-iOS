@@ -27,6 +27,7 @@ struct DOKAApp: App {
             switch phase {
             case .active:
                 SetupStatus.shared.refresh()
+                if let days = settings.audioRetention.days { HistoryStore.shared.pruneAudio(olderThan: days) }
                 resumeStandbyIfWanted()
             case .background where !dictation.standby.isActive:
                 // Уход в фон без дежурства — отпускаем движки: на телефоне

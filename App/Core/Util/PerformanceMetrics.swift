@@ -1,30 +1,24 @@
 import Foundation
 
-/// Сведения о системе для блока System Information (экран Analyze).
+/// Сведения о телефоне для экрана анализа скорости.
 struct SystemInfo {
+    /// Код модели, «iPhone16,1»: торгового названия система не отдаёт.
     let device: String
-    let processor: String
+    let system: String
     let memory: String
 
     static func current() -> SystemInfo {
-        SystemInfo(
-            // На iOS ключей «machdep.cpu.brand_string» и «hw.perflevel0.name»
-            // нет — система их не отдаёт. Берём модель устройства и версию ОС.
-            device: sysctlString("hw.machine") ?? "iPhone",
-            processor: sysctlString("hw.model")
-                ?? "—",
-            memory: ByteCountFormatter.string(
-                fromByteCount: Int64(ProcessInfo.processInfo.physicalMemory),
-                countStyle: .memory)
+        var info = utsname()
+        uname(&info)
+        let machine = withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return SystemInfo(
+            device: machine,
+            system: "iOS \(version.majorVersion).\(version.minorVersion)"
+                + (version.patchVersion > 0 ? ".\(version.patchVersion)" : ""),
+            memory: ByteCountFormatter.string(fromByteCount: Int64(ProcessInfo.processInfo.physicalMemory),
+                                              countStyle: .memory)
         )
-    }
-
-    private static func sysctlString(_ name: String) -> String? {
-        var size = 0
-        guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 0 else { return nil }
-        var buffer = [CChar](repeating: 0, count: size)
-        guard sysctlbyname(name, &buffer, &size, nil, 0) == 0 else { return nil }
-        return String(cString: buffer)
     }
 }
 

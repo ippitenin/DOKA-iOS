@@ -331,20 +331,27 @@ final class DictationController: ObservableObject {
             if uploadURL != url { try? FileManager.default.removeItem(at: uploadURL) }
         }
 
+        // Звук для истории сжимается, пока идёт распознавание. Исходный файл
+        // удалится на выходе, поэтому сжатие дожидаемся в любом случае.
+        let recordID = UUID()
+        let keepsAudio = settings.saveHistory && settings.saveAudio
+        async let encodedAudio = keepsAudio ? AudioStore.shared.encode(wavURL: url, recordID: recordID) : nil
+
         do {
             let started = Date()
             let output = try await engine.transcribe(wavURL: uploadURL, language: language)
             let transcriptionTime = Date().timeIntervalSince(started)
-            guard generation == gen else { return }   // отменено пользователем
+            guard generation == gen else { return await discard(encodedAudio) }   // отменено пользователем
 
             let text = ReplacementEngine.apply(output.text, rules: settings.activeReplacements)
-            let recordID = UUID()
+            let audioFileName = await encodedAudio
+            guard generation == gen else { return await discard(audioFileName) }
             if settings.saveHistory {
                 history.add(id: recordID, text: text, duration: duration,
                             language: settings.language, speechDuration: speechDuration,
                             model: output.modelTag, provider: output.providerTag,
                             microphone: microphone, transcriptionTime: transcriptionTime,
-                            audioFileName: nil)
+                            audioFileName: audioFileName)
                 stats.record(text: text, duration: duration, speechDuration: speechDuration)
             }
             lastText = text
@@ -357,13 +364,19 @@ final class DictationController: ObservableObject {
             DebugLog.write("текст отдан, знаков: \(text.count), просила клавиатура: \(origin != .inApp)")
             transition(to: .idle)
         } catch is CancellationError {
-            return
+            await discard(encodedAudio)
         } catch {
+            await discard(encodedAudio)
             guard generation == gen else { return }
             DebugLog.write("распознавание не вышло: \(error as NSError), "
                 + String(format: "запись %.1f с, речи %.1f с", duration, speechDuration))
             fail(error.localizedDescription, origin: origin)
         }
+    }
+
+    /// Диктовка не состоялась, её звук хранить незачем.
+    private func discard(_ audioFileName: String?) async {
+        if let audioFileName { AudioStore.shared.removeFile(named: audioFileName) }
     }
 
     // MARK: - Состояния

@@ -119,7 +119,8 @@ struct CardLink: View {
                 if let value {
                     Text(value)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        // Переносится подпись, значение остаётся целым.
+                        .fixedSize()
                 }
                 Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))

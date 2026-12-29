@@ -38,6 +38,12 @@ final class SettingsStore: ObservableObject {
         static let silenceRemoval = "silenceRemoval"
         static let soundsEnabled = "soundsEnabled"
         static let hapticsEnabled = "hapticsEnabled"
+        static let systemReplacements = "systemReplacements"
+        static let systemDictionaryVersion = "systemDictionaryVersion"
+        static let systemDictionaryRemoved = "systemDictionaryRemoved"
+        static let saveAudio = "saveAudio"
+        static let audioRetention = "audioRetention"
+        static let typingSpeedWPM = "typingSpeedWPM"
         static let keepAlive = "keepAlive"
         static let saveHistory = "saveHistory"
     }
@@ -56,10 +62,7 @@ final class SettingsStore: ObservableObject {
 
     /// Словарь автозамен, применяется к готовому тексту.
     @Published var replacements: [ReplacementRule] {
-        didSet {
-            guard let data = try? JSONEncoder().encode(replacements) else { return }
-            defaults.set(data, forKey: Keys.replacements)
-        }
+        didSet { save(replacements, forKey: Keys.replacements) }
     }
 
     /// Встроенный список общих замен: «фигма» → Figma.
@@ -67,7 +70,29 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(systemDictionaryEnabled, forKey: Keys.systemDictionaryEnabled) }
     }
 
-    let systemReplacements = SystemDictionary.bundled().rules
+    /// Рабочая копия системного словаря. Её правит пользователь, а новая версия
+    /// встроенного списка только добавляет записи (`SystemDictionary.merge`).
+    @Published var systemReplacements: [ReplacementRule] {
+        didSet { save(systemReplacements, forKey: Keys.systemReplacements) }
+    }
+
+    /// Удалённые встроенные записи: новая версия списка их не вернёт.
+    private var systemDictionaryRemoved: Set<UUID> {
+        didSet { defaults.set(systemDictionaryRemoved.map(\.uuidString).sorted(), forKey: Keys.systemDictionaryRemoved) }
+    }
+
+    func removeSystemRules(_ ids: Set<UUID>) {
+        systemReplacements.removeAll { ids.contains($0.id) }
+        systemDictionaryRemoved.formUnion(ids)
+    }
+
+    /// «Вернуть исходный словарь».
+    func resetSystemDictionary() {
+        let bundled = SystemDictionary.bundled()
+        systemDictionaryRemoved = []
+        systemReplacements = bundled.rules
+        defaults.set(bundled.version, forKey: Keys.systemDictionaryVersion)
+    }
 
     /// Всё, что применяется к тексту: личные правила и системные под ними.
     var activeReplacements: [ReplacementRule] {
@@ -91,6 +116,20 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Хранить звук диктовок, чтобы переслушать их в истории.
+    @Published var saveAudio: Bool {
+        didSet { defaults.set(saveAudio, forKey: Keys.saveAudio) }
+    }
+
+    @Published var audioRetention: AudioRetention {
+        didSet { defaults.set(audioRetention.rawValue, forKey: Keys.audioRetention) }
+    }
+
+    /// Скорость печати из теста на дашборде, слов в минуту. 0: теста не было.
+    @Published var typingSpeedWPM: Double {
+        didSet { defaults.set(typingSpeedWPM, forKey: Keys.typingSpeedWPM) }
+    }
+
     @Published var saveHistory: Bool {
         didSet { defaults.set(saveHistory, forKey: Keys.saveHistory) }
     }
@@ -110,6 +149,20 @@ final class SettingsStore: ObservableObject {
         systemDictionaryEnabled = defaults.object(forKey: Keys.systemDictionaryEnabled) as? Bool ?? true
         silenceRemoval = defaults.object(forKey: Keys.silenceRemoval) as? Bool ?? true
         soundsEnabled = defaults.object(forKey: Keys.soundsEnabled) as? Bool ?? true
+        saveAudio = defaults.bool(forKey: Keys.saveAudio)
+        audioRetention = defaults.string(forKey: Keys.audioRetention).flatMap(AudioRetention.init) ?? .forever
+        typingSpeedWPM = defaults.double(forKey: Keys.typingSpeedWPM)
+        let removed = Set((defaults.stringArray(forKey: Keys.systemDictionaryRemoved) ?? []).compactMap(UUID.init(uuidString:)))
+        systemDictionaryRemoved = removed
+        let bundled = SystemDictionary.bundled()
+        if let data = defaults.data(forKey: Keys.systemReplacements),
+           let stored = try? JSONDecoder().decode([ReplacementRule].self, from: data) {
+            let isStale = bundled.version > defaults.integer(forKey: Keys.systemDictionaryVersion)
+            systemReplacements = isStale
+                ? SystemDictionary.merge(stored: stored, bundled: bundled.rules, removed: removed) : stored
+        } else {
+            systemReplacements = bundled.rules
+        }
         hapticsEnabled = defaults.object(forKey: Keys.hapticsEnabled) as? Bool ?? true
         saveHistory = defaults.object(forKey: Keys.saveHistory) as? Bool ?? true
         keepAlive = defaults.bool(forKey: Keys.keepAlive)
@@ -120,7 +173,14 @@ final class SettingsStore: ObservableObject {
             replacements = []
         }
         Haptics.isEnabled = hapticsEnabled
+        // didSet внутри init не срабатывает.
+        save(systemReplacements, forKey: Keys.systemReplacements)
+        defaults.set(bundled.version, forKey: Keys.systemDictionaryVersion)
         #if DEBUG
+        if Demo.data != nil {
+            replacements = Demo.rules
+            typingSpeedWPM = Demo.data == "many" ? 46 : 0
+        }
         importReplacements()
         #endif
     }
@@ -141,6 +201,11 @@ final class SettingsStore: ObservableObject {
         DebugLog.write("словарь перенесён, личных правил: \(replacements.count)")
     }
     #endif
+
+    private func save(_ rules: [ReplacementRule], forKey key: String) {
+        guard let data = try? JSONEncoder().encode(rules) else { return }
+        defaults.set(data, forKey: key)
+    }
 
     // MARK: - Сетевой сервис
 
