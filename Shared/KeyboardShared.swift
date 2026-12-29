@@ -54,4 +54,16 @@ enum KeyboardText {
         let needsSpace = !last.isWhitespace && !"«(„“[{/@#".contains(last)
         return startsWord && needsSpace ? " " + text : text
     }
+
+    /// Стоит ли этот текст перед курсором. Диктовку по команде могли уже
+    /// вставить из буфера обмена, второй раз она не нужна. Поле отдаёт только
+    /// хвост, поэтому длинный текст сверяем по видимой части.
+    static func ends(_ context: String?, with text: String) -> Bool {
+        let context = (context ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !context.isEmpty, !text.isEmpty else { return false }
+        return context.hasSuffix(text) || (context.count >= visibleTail && text.hasSuffix(context))
+    }
+
+    private static let visibleTail = 40
 }

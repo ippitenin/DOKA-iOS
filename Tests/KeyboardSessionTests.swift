@@ -94,4 +94,49 @@ final class KeyboardSessionTests: XCTestCase {
         XCTAssertNil(session.handle(.cancel))
         XCTAssertEqual(session.message, .none)
     }
+
+    // MARK: - Диктовка по команде
+
+    func testCommandIsShownAndInserted() {
+        XCTAssertNil(session.handle(.command(.recording)))
+        XCTAssertEqual(session.state, .recording)
+        XCTAssertNil(session.handle(.command(.transcribing)))
+        XCTAssertEqual(session.state, .transcribing)
+        XCTAssertEqual(session.handle(.command(.text("Привет"))), .insert("Привет"))
+        XCTAssertEqual(session.state, .idle)
+        XCTAssertFalse(session.followsCommand)
+    }
+
+    /// Запись начала кнопка действия, и смена клавиатуры её не останавливает.
+    func testHidingKeyboardKeepsCommandRecording() {
+        _ = session.handle(.command(.recording))
+        XCTAssertNil(session.handle(.hidden))
+        XCTAssertEqual(session.state, .idle)
+        XCTAssertEqual(session.message, .none)
+    }
+
+    func testCommandCanBeStoppedAndCancelledFromKeyboard() {
+        _ = session.handle(.command(.recording))
+        XCTAssertEqual(session.handle(.tap), .sendStop)
+        XCTAssertEqual(session.handle(.command(.text("Готово"))), .insert("Готово"))
+        _ = session.handle(.command(.recording))
+        XCTAssertEqual(session.handle(.cancel), .sendCancel)
+        XCTAssertEqual(session.state, .idle)
+    }
+
+    func testOwnDictationIgnoresCommand() {
+        _ = session.handle(.tap); _ = session.handle(.started)
+        XCTAssertNil(session.handle(.command(.text("чужой"))))
+        XCTAssertEqual(session.state, .recording)
+        XCTAssertEqual(session.handle(.hidden), .sendStop, "своя запись без клавиатуры не продолжается")
+    }
+
+    func testLostCommandReleasesButton() {
+        _ = session.handle(.command(.transcribing))
+        XCTAssertNotNil(session.timeout)
+        XCTAssertEqual(session.handle(.timedOut), .cancelRequest)
+        XCTAssertEqual(session.message, .noText)
+        XCTAssertNil(session.handle(.command(.failure("Речь не распознана"))))
+        XCTAssertEqual(session.message, .failed("Речь не распознана"))
+    }
 }

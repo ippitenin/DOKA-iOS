@@ -52,6 +52,9 @@ final class DictationController: ObservableObject {
     private var transcriptionTask: Task<Void, Never>?
     private var generation = 0
     private var origin: DictationOrigin = .inApp
+    /// Текст последней диктовки, его ждёт команда.
+    private var delivered: String?
+    private let result = CommandResult()
 
     /// Минимальная длительность записи, ниже которой распознавание не зовём.
     private static let minDuration: TimeInterval = 0.4
@@ -67,6 +70,10 @@ final class DictationController: ObservableObject {
             self?.audioLevel = level
             KeyboardLevel.shared?.value = level
         }
+        recorder.onPause = { [weak self] in
+            DebugLog.write("тишина, заканчиваем сами")
+            self?.finishRecording()
+        }
         // Прерывание звонком, смена маршрута, перестройка движка — все три
         // ведут сюда: запись честно завершается тем, что успели записать.
         recorder.onConfigurationChange = { [weak self] in
@@ -79,6 +86,7 @@ final class DictationController: ObservableObject {
         }
         // Процесс только запустился, прежний срок уже неправда.
         KeyboardShared.shared?.standbyUntil = nil
+        KeyboardMailbox.shared?.forgetCommand()
         standby.onChange = { [weak self] until in
             KeyboardShared.shared?.standbyUntil = until
             KeyboardChannel.post(KeyboardChannel.standbyName)
@@ -111,7 +119,7 @@ final class DictationController: ObservableObject {
             }
         }
         KeyboardChannel.observe(KeyboardChannel.cancelName) { [weak self] in
-            guard let self, self.origin.isKeyboard else { return }
+            guard let self, self.origin != .inApp else { return }
             DebugLog.write("клавиатура отменила диктовку")
             self.cancel()
         }
@@ -292,6 +300,9 @@ final class DictationController: ObservableObject {
             return
         }
         self.origin = origin
+        delivered = nil
+        // Прошлый текст, за которым не пришли, уже не нужен.
+        KeyboardMailbox.shared?.forgetCommand()
         RecordingPlayer.shared.stop()
         // Толчок до открытия файла, чтобы не попасть в запись. В клавиатуре
         // отдачей занимается она сама: приложение в это время в фоне.
@@ -313,7 +324,7 @@ final class DictationController: ObservableObject {
         }
 
         do {
-            _ = try recorder.start()
+            _ = try recorder.start(stopsOnPause: origin == .command && settings.stopsOnPause)
             DebugLog.write("запись пошла")
         } catch {
             DebugLog.write("запись не стартовала: \(error as NSError)")
@@ -344,6 +355,7 @@ final class DictationController: ObservableObject {
             return
         }
 
+        TextDelivery.reportTranscribing(origin: origin)
         let microphone = recorder.currentInputDeviceName
         let currentOrigin = origin
         transition(to: .transcribing)
@@ -410,10 +422,12 @@ final class DictationController: ObservableObject {
             }
             lastText = text
             if settings.saveHistory { KeyboardShared.shared?.lastText = text }
-            TextDelivery.deliver(text, origin: origin)
-            if !origin.isKeyboard { copies += 1 }
+            let copied = TextDelivery.deliver(text, origin: origin)
+            // С клавиатуры текст уже в поле, копировать его незачем.
+            if !origin.isKeyboard { delivered = text }
+            if copied { copies += 1 }
             feel(.success, origin)
-            island.show(text: text, copied: !origin.isKeyboard)
+            island.show(text: text, copied: copied)
             standby.extend()
             DebugLog.write("текст отдан, знаков: \(text.count), просила клавиатура: \(origin.isKeyboard)")
             transition(to: .idle)
@@ -447,6 +461,9 @@ final class DictationController: ObservableObject {
             AudioSessionController.shared.deactivateIfPossible()
         }
         island.update(state: newState, standbyUntil: standby.activeUntil)
+        guard !newState.isBusy else { return }
+        result.finish(delivered)
+        if origin == .command { keepAwakeForOutcome() }
     }
 
     /// Отдача для диктовки из приложения и по команде. В клавиатуре ею
@@ -484,22 +501,34 @@ final class DictationController: ObservableObject {
 // MARK: - Команда «Диктовать»
 
 extension DictationController: DictationCommands {
-    func runDictateCommand(openApp: () async throws -> Void) async throws {
+    /// iOS даёт команде около полуминуты, потом обрывает. Опоздавший текст
+    /// останется в истории и у клавиатуры.
+    private static let patience: Duration = .seconds(25)
+
+    func runDictateCommand(openApp: () async throws -> Void) async throws -> DictationOutcome {
         DebugLog.write("команда «Диктовать», состояние: \(state), на экране: \(isOnScreen)")
         switch state {
-        case .recording: await stopCommand()
-        case .transcribing: await transcriptionTask?.value
-        case .idle, .error: try await startByCommand(openApp: openApp)
+        case .recording, .transcribing: return .finished(await stopCommand())
+        case .idle, .error:
+            try await startByCommand(openApp: openApp)
+            return .started(stopsItself: state.isRecording && settings.stopsOnPause)
         }
     }
 
-    func stopCommand() async {
-        finishRecording()
-        await transcriptionTask?.value
-        await settle()
+    func awaitText(hasTime: Bool) async -> String? {
+        guard state.isBusy else { return delivered }
+        return await result.wait(limit: hasTime ? nil : Self.patience)
     }
 
-    func cancelCommand() async { cancel() }
+    @discardableResult
+    func stopCommand() async -> String? {
+        finishRecording()
+        let text = await awaitText(hasTime: false)
+        DebugLog.write("команда отдаёт текст, знаков: \(text?.count ?? 0)")
+        return text
+    }
+
+    func cancelCommand() { cancel() }
 
     func endStandbyCommand() {
         settings.keepAlive = false
@@ -529,11 +558,15 @@ extension DictationController: DictationCommands {
         startRecording(origin: .command)
     }
 
-    /// Команда кончилась, и без дежурства iOS усыпит приложение. Сначала даём
-    /// показать итог, иначе он застыл бы на острове.
-    private func settle() async {
+    /// Диктовка кончилась, а итог ещё должен повисеть на острове. Без дежурства
+    /// iOS усыпила бы приложение, и он застыл бы там.
+    private func keepAwakeForOutcome() {
         guard !standby.isActive else { return }
-        await errorDismissTask?.value
-        await island.waitForOutcome()
+        let background = UIApplication.shared.beginBackgroundTask(withName: "outcome")
+        Task {
+            await errorDismissTask?.value
+            await island.waitForOutcome()
+            UIApplication.shared.endBackgroundTask(background)
+        }
     }
 }

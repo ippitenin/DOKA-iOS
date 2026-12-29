@@ -33,6 +33,7 @@ struct DOKAApp: App {
             switch phase {
             case .active:
                 SetupStatus.shared.refresh()
+                TextDelivery.retryCopy()
                 if let days = settings.audioRetention.days { HistoryStore.shared.pruneAudio(olderThan: days) }
                 resumeStandbyIfWanted()
             case .background where !dictation.standby.isActive:

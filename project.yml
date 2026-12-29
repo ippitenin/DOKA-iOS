@@ -43,6 +43,11 @@ targets:
       # после установки. Папку Vendor/ собирает scripts/tinyasr.sh.
       - path: Vendor/models
         buildPhase: resources
+      # Готовая Быстрая команда, собирает scripts/make-shortcut.sh. Папка целиком:
+      # приложение берёт файл из подпапки со своим идентификатором.
+      - path: Shortcuts
+        type: folder
+        buildPhase: resources
       # Лицензии показывает экран «О DOKA».
       - path: LICENSE
         buildPhase: resources

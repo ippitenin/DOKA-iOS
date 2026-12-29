@@ -93,4 +93,50 @@ final class KeyboardMailboxTests: XCTestCase {
         try mailbox.reply(to: id, with: .failure("Речь не распознана"))
         XCTAssertEqual(mailbox.takeReply(), .failure("Речь не распознана"))
     }
+
+    // MARK: - Диктовка по команде
+
+    func testCommandTextIsTakenOnce() throws {
+        try mailbox.placeCommand(.text("Привет"))
+        XCTAssertEqual(mailbox.takeCommand(), .text("Привет"))
+        XCTAssertNil(mailbox.takeCommand(), "второй раз тот же текст вставляться не должен")
+    }
+
+    /// Жалоба 29.12.2026: клавиатура при открытии вставляла старый текст.
+    func testOldCommandTextNeverAppears() throws {
+        try mailbox.placeCommand(.text("минуту назад"))
+        time += 61
+        XCTAssertNil(mailbox.takeCommand())
+        time -= 61
+        XCTAssertNil(mailbox.takeCommand(), "просроченный текст стирается насовсем")
+    }
+
+    func testRunningCommandStaysVisible() throws {
+        try mailbox.placeCommand(.recording)
+        XCTAssertEqual(mailbox.takeCommand(), .recording)
+        XCTAssertEqual(mailbox.takeCommand(), .recording, "клавиатуру могли закрыть и открыть снова")
+        try mailbox.placeCommand(.transcribing)
+        time += 31
+        XCTAssertNil(mailbox.takeCommand(), "DOKA закрыли, ждать нечего")
+    }
+
+    func testUnclaimedCommandTextIsErased() throws {
+        try mailbox.placeCommand(.text("никто не забрал"))
+        mailbox.forgetStaleCommand()
+        XCTAssertEqual(mailbox.takeCommand(), .text("никто не забрал"), "свежий текст ещё нужен")
+        try mailbox.placeCommand(.text("никто не забрал"))
+        time += 61
+        mailbox.forgetStaleCommand()
+        time -= 61
+        XCTAssertNil(mailbox.takeCommand())
+    }
+
+    func testCommandAndOwnRequestDoNotMix() throws {
+        let id = try mailbox.placeRequest()
+        try mailbox.placeCommand(.text("по команде"))
+        XCTAssertNil(mailbox.takeReply())
+        try mailbox.reply(to: id, with: .text("по просьбе"))
+        XCTAssertEqual(mailbox.takeCommand(), .text("по команде"))
+        XCTAssertEqual(mailbox.takeReply(), .text("по просьбе"))
+    }
 }

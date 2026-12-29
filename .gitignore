@@ -16,3 +16,6 @@ Vendor/
 HISTORY-ARCHIVE/
 DOCS/
 .claude/
+# Быстрые команды пробных сборок
+Shortcuts/*
+!Shortcuts/com.pitenin.doka/

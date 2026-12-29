@@ -151,7 +151,7 @@ private struct Bottom: View {
                 case .standby:
                     HStack(spacing: DS.Spacing.s) {
                         IslandButton(title: L("island.turnOff"), intent: EndStandbyIntent())
-                        IslandButton(title: L("intent.dictate.title"), symbol: "mic.fill", isMain: true, intent: DictateIntent())
+                        IslandButton(title: L("intent.dictate.title"), symbol: "mic.fill", isMain: true, intent: ToggleDictationIntent())
                     }
                 case .recording:
                     HStack(spacing: DS.Spacing.s) {

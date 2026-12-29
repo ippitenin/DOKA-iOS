@@ -15,6 +15,10 @@ final class KeyboardViewController: UIInputViewController {
     private var silentStandby: Date?
     /// Последняя вставка, её убирает кнопка отмены.
     private var inserted: String?
+    private var isOnScreen = false
+    /// Клавиатуру открыли глобусом ради текста команды: вставит и уступит
+    /// место прежней.
+    private var returnsAfterInsert = false
     private lazy var host = UIHostingController(rootView: panel)
 
     override func viewDidLoad() {
@@ -46,6 +50,7 @@ final class KeyboardViewController: UIInputViewController {
         KeyboardChannel.observe(KeyboardChannel.repliedName) { [weak self] in
             self?.collectReply()
         }
+        KeyboardChannel.observe(KeyboardChannel.commandName) { [weak self] in self?.followCommand() }
         KeyboardChannel.observe(KeyboardChannel.standbyName) { [weak self] in self?.show() }
     }
 
@@ -62,8 +67,17 @@ final class KeyboardViewController: UIInputViewController {
         show()
     }
 
+    /// Раньше этого момента поле ещё не подключено, и вставка пропала бы.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        isOnScreen = true
+        followCommand(justOpened: true)
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        isOnScreen = false
+        returnsAfterInsert = false
         handle(.hidden)
         inserted = nil
     }
@@ -81,7 +95,36 @@ final class KeyboardViewController: UIInputViewController {
         guard hasFullAccess else { return Haptics.play(.error) }
         Haptics.play(.start)
         inserted = nil
+        returnsAfterInsert = false
         handle(.tap)
+    }
+
+    /// Диктовка по команде «Диктовать»: показать, а готовый текст вставить.
+    ///
+    /// ЛОВУШКА: спрятанная клавиатура ещё жива и слышит сигнал. Без проверки она
+    /// забрала бы текст у той, что на экране, и вставила в никуда.
+    private func followCommand(justOpened: Bool = false) {
+        guard isOnScreen, hasFullAccess, let phase = mailbox?.takeCommand() else { return }
+        switch phase {
+        case .text(let text) where justOpened:
+            // Уже вставили из буфера обмена, а клавиатуру открыли для другого.
+            guard !KeyboardText.ends(textDocumentProxy.documentContextBeforeInput, with: text) else { return }
+            returnsAfterInsert = true
+        case .transcribing where justOpened: returnsAfterInsert = true
+        case .recording, .failure: returnsAfterInsert = false
+        case .text, .transcribing: break
+        }
+        handle(.command(phase))
+    }
+
+    /// Пауза даёт полю принять текст, иначе вместе с клавиатурой ушла бы и вставка.
+    private func returnToPrevious() {
+        returnsAfterInsert = false
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(200))
+            guard let self, self.isOnScreen else { return }
+            self.advanceToNextInputMode()
+        }
     }
 
     private func collectReply() {
@@ -115,6 +158,7 @@ final class KeyboardViewController: UIInputViewController {
         case .insert(let text):
             insert(text)
             Haptics.play(.success)
+            if returnsAfterInsert { returnToPrevious() }
         case nil:
             if case .reply(.failure) = event { Haptics.play(.error) }
         }
@@ -179,7 +223,11 @@ final class KeyboardViewController: UIInputViewController {
             level: { Double(KeyboardLevel.shared?.value ?? 0) },
             actions: .init(start: { [weak self] in self?.start() },
                            stop: { [weak self] in Haptics.play(.stop); self?.handle(.tap) },
-                           cancel: { [weak self] in Haptics.play(.warning); self?.handle(.cancel) },
+                           cancel: { [weak self] in
+                               Haptics.play(.warning)
+                               self?.returnsAfterInsert = false
+                               self?.handle(.cancel)
+                           },
                            type: { [weak self] in self?.type($0) },
                            delete: { [weak self] in self?.delete() },
                            insertLast: { [weak self] in

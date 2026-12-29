@@ -16,10 +16,11 @@ RESULT="$DERIVED/check.xcresult"
 mkdir -p "$DERIVED"
 rm -rf "$RESULT"
 
-echo "1. Строки и plist"
+echo "1. Строки, plist и Быстрые команды"
 plutil -lint -s App/Resources/*.lproj/*.strings {Keyboard,Widgets}/Resources/*.lproj/Localizable.strings \
   App/Info.plist Keyboard/Info.plist Widgets/Info.plist Shared/AppGroup.entitlements
 ./scripts/check-localization.py
+./scripts/check-shortcut.py
 
 echo "2. Сборка"
 ./scripts/tinyasr.sh

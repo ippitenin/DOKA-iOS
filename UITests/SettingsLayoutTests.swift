@@ -42,4 +42,23 @@ final class SettingsLayoutTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'tinyasr'")).firstMatch.tap()
         XCTAssertEqual(rows(), before, "список движков сдвинулся")
     }
+
+    /// «Быстрый запуск»: переключатель ничего не двигает, команда добавляется.
+    func testQuickStart() {
+        let app = DemoApp.launch()
+        app.element("home.settings").tap()
+        app.element("settings.quickStart").tap()
+        XCTAssertTrue(app.element("quickStart.add").appears(), "готовой команды нет в сборке")
+        app.swipeUp()
+        let toggle = app.switches["Заканчивать самой"]
+        XCTAssertTrue(toggle.appears())
+        let layout = Layout(["quickStart.control", "quickStart.where"], in: app)
+        for state in ["включили", "выключили"] {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+            layout.assertUnchanged("\(state) остановку по паузе")
+        }
+        app.swipeDown()
+        app.element("quickStart.add").tap()
+        XCTAssertTrue(app.otherElements["ActivityListView"].appears(), "лист «Поделиться» не открылся")
+    }
 }
