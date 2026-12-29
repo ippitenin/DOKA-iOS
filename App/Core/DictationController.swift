@@ -43,6 +43,8 @@ final class DictationController: ObservableObject {
     private static let minDuration: TimeInterval = 0.4
 
     init() {
+        DebugLog.write("— запуск —")
+        DebugLog.startHeartbeat()
         recorder.onLevel = { [weak self] level in
             self?.audioLevel = level
         }
@@ -54,9 +56,11 @@ final class DictationController: ObservableObject {
         }
         // Просьбы от клавиатуры. Долетают, только пока приложение живо в фоне.
         KeyboardChannel.observe(KeyboardChannel.requestName) { [weak self] in
+            DebugLog.write("пришла просьба начать")
             self?.startRecording(origin: .keyboard)
         }
         KeyboardChannel.observe(KeyboardChannel.stopName) { [weak self] in
+            DebugLog.write("пришёл стоп, запись идёт: \(self?.state.isRecording == true)")
             guard let self, self.state.isRecording else { return }
             self.finishRecording()
         }
@@ -167,7 +171,9 @@ final class DictationController: ObservableObject {
 
         do {
             _ = try recorder.start()
+            DebugLog.write("запись пошла")
         } catch {
+            DebugLog.write("запись не стартовала: \(error as NSError)")
             showError(error.localizedDescription)
             return
         }
@@ -245,11 +251,13 @@ final class DictationController: ObservableObject {
             }
             lastText = text
             TextDelivery.deliver(text, origin: origin)
+            DebugLog.write("текст отдан, знаков: \(text.count), просила клавиатура: \(origin == .keyboard)")
             transition(to: .idle)
         } catch is CancellationError {
             return
         } catch {
             guard generation == gen else { return }
+            DebugLog.write("распознавание не вышло: \(error as NSError)")
             TextDelivery.reportFailure(origin: origin)
             showError(error.localizedDescription)
         }

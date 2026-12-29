@@ -50,6 +50,7 @@ struct DOKAApp: App {
             #endif
         }
         .onChange(of: scenePhase) { _, phase in
+            DebugLog.write("экран: \(phase), дежурство в настройках: \(settings.keepAlive)")
             // Уход в фон без дежурства — отпускаем движки: на телефоне память
             // отбирают жёстче, чем на Mac.
             if phase == .background, !settings.keepAlive {
