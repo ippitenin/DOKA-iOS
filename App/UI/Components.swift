@@ -103,6 +103,19 @@ struct EmptyState: View {
     }
 }
 
+/// Кнопки в ряд, а если крупному шрифту тесно, столбиком: иначе слова рвались бы
+/// посередине.
+struct ButtonRow<Buttons: View>: View {
+    @ViewBuilder var buttons: Buttons
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DS.Spacing.s) { buttons }.fixedSize()
+            VStack(alignment: .leading, spacing: DS.Spacing.s) { buttons }
+        }
+    }
+}
+
 /// Шаг настройки: статус, что сделать и кнопка, пока не сделано.
 struct StepRow<Actions: View>: View {
     let done: Bool

@@ -36,6 +36,8 @@ struct CardScroll<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.stack) { content }
+                // Без карточек прокрутка сжалась бы в полоску вместе с фоном.
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, DS.Spacing.screen)
                 .padding(.vertical, DS.Spacing.s)
         }

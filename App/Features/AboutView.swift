@@ -10,7 +10,7 @@ struct AboutView: View {
             VStack(spacing: DS.Spacing.xs) {
                 DokaBrandLogo(size: 96).padding(.bottom, DS.Spacing.l)
                 Text("DOKA").font(.title.bold())
-                Text(L("about.tagline")).foregroundStyle(.secondary)
+                Text(L("about.tagline")).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 Text(L("about.version", AppVersion.short, AppVersion.build))
                     .font(.footnote)
                     .foregroundStyle(.secondary)

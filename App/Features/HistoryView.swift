@@ -23,7 +23,10 @@ struct HistoryView: View {
 
     var body: some View {
         let records = filtered
-        List(selection: $selection) {
+        // ЛОВУШКА: открытую по ссылке строку список запоминает как выбранную, и
+        // первое нажатие в режиме выбора лишь снимало бы эту отметку. Поэтому
+        // выбор появляется у списка вместе с режимом.
+        List(selection: isSelecting ? $selection : nil) {
             ForEach(HistoryDay.group(records)) { day in
                 Section {
                     ForEach(day.records) { record in row(record) }
@@ -40,7 +43,8 @@ struct HistoryView: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
         .environment(\.editMode, $editMode)
-        .searchable(text: $query, prompt: L("history.search"))
+        // Всегда на виду: появляясь, поле сдвигало бы список.
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L("history.search"))
         .overlay {
             if history.records.isEmpty {
                 EmptyState(symbol: "waveform", text: L("history.empty"))

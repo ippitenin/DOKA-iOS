@@ -13,7 +13,8 @@ settings:
   base:
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "0.1"
+    # Отсюда номер берут приложение, клавиатура и виджеты.
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     # На устройство подписываем командой компании, профили Xcode ведёт сам.
     # Симулятору хватает локальной подписи: без неё нет прав, а с ними и App Group.

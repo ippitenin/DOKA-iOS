@@ -247,7 +247,7 @@
 "engine.tinyasr.about" = "On your iPhone, no network. Russian, English, Ukrainian.";
 "engine.nexara.about" = "Over the internet, needs a key. Tells speakers apart in files.";
 "engine.apple.about" = "On your iPhone. No Russian.";
-"engine.whisper.about" = "On your iPhone, almost 100 languages. 1.6 GB download.";
+"engine.whisper.about" = "On your iPhone, almost 100 languages. 1.6 GB download.";
 "engine.status" = "Status";
 "engine.needsKey" = "Enter your key below";
 "settings.recognition" = "Recognition";

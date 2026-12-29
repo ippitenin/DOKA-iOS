@@ -97,7 +97,7 @@ struct SetupView: View {
         if setup.keyboardAdded {
             StepRow(done: setup.keyboard == .ready, title: L("setup.keyboard.title"),
                     subtitle: setup.keyboard == .ready ? L("setup.keyboard.subtitle") : L("setup.keyboard.check")) {
-                HStack(spacing: DS.Spacing.s) {
+                ButtonRow {
                     Button(L("setup.keyboard.try")) { isTrying = true }
                         .dsProminentButton()
                         .accessibilityIdentifier("setup.tryButton")
