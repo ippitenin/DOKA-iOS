@@ -416,6 +416,9 @@
 "perf.empty" = "Пока нет анализируемых записей.";
 
 /* iOS: движки распознавания */
+"engine.tinyasr" = "tinyasr (на устройстве)";
+"engine.tinyasr.note" = "Русский, английский, украинский. Работает без сети.";
+"error.tinyasrLanguage" = "tinyasr понимает русский, английский и украинский. Для другого языка выберите другой движок.";
 "engine.nexara" = "Nexara (сеть)";
 "engine.apple" = "Apple (на устройстве)";
 "engine.whisper" = "Whisper (на устройстве)";

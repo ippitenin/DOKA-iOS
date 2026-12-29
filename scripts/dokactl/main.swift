@@ -8,6 +8,7 @@ let names = [
     "dictate": "com.pitenin.doka.dictation.request",
     "stop": "com.pitenin.doka.dictation.stop",
     "selftest": "com.pitenin.doka.debug.selftest",
+    "bench": "com.pitenin.doka.debug.bench",
     "tab0": "com.pitenin.doka.debug.tab0",
     "tab1": "com.pitenin.doka.debug.tab1",
     "tab2": "com.pitenin.doka.debug.tab2",
@@ -16,7 +17,7 @@ let names = [
 ]
 
 guard CommandLine.arguments.count > 1, let name = names[CommandLine.arguments[1]] else {
-    print("использование: dokactl dictate|stop|selftest")
+    print("использование: dokactl dictate|stop|selftest|bench|tab0…tab4")
     exit(1)
 }
 

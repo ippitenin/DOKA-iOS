@@ -77,6 +77,8 @@ struct DOKAApp: App {
                 NSLog("[DOKA.selftest] %@", result)
                 dictation.reportSelfTest(result)
             }
+        case "bench":
+            Task { dictation.reportSelfTest(await SelfTest.bench(engineID: settings.engineID)) }
         #endif
         default:
             break

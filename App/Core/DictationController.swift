@@ -71,6 +71,11 @@ final class DictationController: ObservableObject {
                 self.reportSelfTest(result)
             }
         }
+        // Замер на записях из Documents/bench.
+        KeyboardChannel.observe("com.pitenin.doka.debug.bench") { [weak self] in
+            guard let self else { return }
+            Task { self.reportSelfTest(await SelfTest.bench(engineID: self.settings.engineID)) }
+        }
         #endif
     }
 
@@ -208,7 +213,7 @@ final class DictationController: ObservableObject {
         // Копия без тишины — только для распознавания: история и статистика
         // работают с оригиналом. Обрезка — CPU-работа вне главного потока.
         var uploadURL = url
-        if settings.silenceRemoval {
+        if settings.silenceRemoval, engine.wantsSilenceRemoval {
             let trimmed = await Task.detached(priority: .userInitiated) {
                 SilenceRemover.process(url)
             }.value

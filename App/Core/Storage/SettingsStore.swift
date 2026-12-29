@@ -80,8 +80,9 @@ final class SettingsStore: ObservableObject {
     }
 
     private init() {
-        let raw = defaults.string(forKey: Keys.engineID) ?? SpeechEngineID.appleSpeech.rawValue
-        engineID = SpeechEngineID(rawValue: raw) ?? .appleSpeech
+        // tinyasr по умолчанию: единственный движок, который понимает русский
+        // сразу после установки, без сети, ключа и загрузок.
+        engineID = defaults.string(forKey: Keys.engineID).flatMap(SpeechEngineID.init) ?? .tinyASR
         language = defaults.string(forKey: Keys.language) ?? "auto"
         silenceRemoval = defaults.object(forKey: Keys.silenceRemoval) as? Bool ?? true
         soundsEnabled = defaults.object(forKey: Keys.soundsEnabled) as? Bool ?? true

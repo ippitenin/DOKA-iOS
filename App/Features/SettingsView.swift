@@ -19,6 +19,12 @@ struct SettingsView: View {
                 .labelsHidden()
 
                 readinessRow
+
+                if settings.engineID == .tinyASR {
+                    Text(L("engine.tinyasr.note"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section(L("settings.language")) {
@@ -49,7 +55,10 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle(L("settings.silenceRemoval"), isOn: $settings.silenceRemoval)
+                // На движок со своим детектором речи переключатель не влияет.
+                if SpeechEngineFactory.engine(for: settings.engineID).wantsSilenceRemoval {
+                    Toggle(L("settings.silenceRemoval"), isOn: $settings.silenceRemoval)
+                }
                 Toggle(L("settings.sounds"), isOn: $settings.soundsEnabled)
                 Toggle(L("settings.saveHistory"), isOn: $settings.saveHistory)
             }

@@ -416,6 +416,9 @@
 "perf.empty" = "No analyzable records yet.";
 
 /* iOS: движки распознавания */
+"engine.tinyasr" = "tinyasr (on device)";
+"engine.tinyasr.note" = "Russian, English, Ukrainian. Works offline.";
+"error.tinyasrLanguage" = "tinyasr understands Russian, English and Ukrainian. Choose another engine for other languages.";
 "engine.nexara" = "Nexara (cloud)";
 "engine.apple" = "Apple (on-device)";
 "engine.whisper" = "Whisper (on-device)";
