@@ -21,9 +21,10 @@
 </p>
 
 <p align="center">
-  <img src="media/dictation-en.png" alt="Dictation screen with the recognized phrase" width="250">
-  <img src="media/history-en.png" alt="Dictation history" width="250">
-  <img src="media/settings-en.png" alt="Settings with the choice of speech engine" width="250">
+  <img src="media/home-en.png" alt="Home screen, DOKA is ready to dictate" width="200">
+  <img src="media/dictation-en.png" alt="Voice recording with a live wave" width="200">
+  <img src="media/history-en.png" alt="Dictation history by day" width="200">
+  <img src="media/dashboard-en.png" alt="Dashboard with speed and statistics" width="200">
 </p>
 
 DOKA records your voice, recognizes it on the iPhone and gives the text back. The DOKA keyboard does the

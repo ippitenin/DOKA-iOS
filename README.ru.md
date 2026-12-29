@@ -21,9 +21,10 @@
 </p>
 
 <p align="center">
-  <img src="media/dictation-ru.png" alt="Экран диктовки с распознанной фразой" width="250">
-  <img src="media/history-ru.png" alt="История диктовок" width="250">
-  <img src="media/settings-ru.png" alt="Настройки с выбором движка распознавания" width="250">
+  <img src="media/home-ru.png" alt="Главный экран: DOKA готова к диктовке" width="200">
+  <img src="media/dictation-ru.png" alt="Запись голоса с живой волной" width="200">
+  <img src="media/history-ru.png" alt="История диктовок по дням" width="200">
+  <img src="media/dashboard-ru.png" alt="Дашборд со скоростью и статистикой" width="200">
 </p>
 
 DOKA записывает голос, распознаёт его на iPhone и отдаёт текст. Клавиатура DOKA делает то же самое в «Заметках»,
