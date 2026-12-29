@@ -40,6 +40,7 @@ struct IconTile: View {
 }
 
 /// «Скопировать» с подтверждением: полторы секунды показывает «Скопировано».
+/// Место занято под самую длинную из двух подписей, поэтому кнопка не дёргается.
 struct CopyButton: View {
     let text: String
     @State private var copies = 0
@@ -48,25 +49,35 @@ struct CopyButton: View {
     var body: some View {
         Button {
             UIPasteboard.general.string = text
+            Haptics.play(.success)
             copies += 1
             copied = true
         } label: {
-            Label(copied ? L("common.copied") : L("common.copy"),
-                  systemImage: copied ? "checkmark.circle.fill" : "doc.on.doc")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(copied ? DS.Tone.ready : DS.accentText)
-                .contentTransition(.symbolEffect(.replace))
-                .contentShape(Rectangle().inset(by: -10))
+            ZStack(alignment: .trailing) {
+                label(L("common.copy"), "doc.on.doc", DS.accentText).opacity(copied ? 0 : 1)
+                label(L("common.copied"), "checkmark", DS.Tone.readyText).opacity(copied ? 1 : 0)
+            }
+            .contentShape(Rectangle().inset(by: -DS.Spacing.m))
         }
         .buttonStyle(.plain)
         .animation(DS.Anim.control, value: copied)
-        .sensoryFeedback(.success, trigger: copies)
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(copied ? L("common.copied") : L("common.copy"))
+        .accessibilityIdentifier("copy")
         .task(id: copies) {
             guard copies > 0 else { return }
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled else { return }
             copied = false
         }
+    }
+
+    private func label(_ title: String, _ symbol: String, _ color: Color) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(color)
+            .fixedSize()
     }
 }
 
@@ -76,7 +87,7 @@ struct EmptyState: View {
     let text: String
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: DS.Spacing.l) {
             Image(systemName: symbol)
                 .font(.system(size: 40))
                 .foregroundStyle(DS.accent.opacity(0.8))
@@ -86,7 +97,7 @@ struct EmptyState: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, 40)
+        .padding(.horizontal, DS.Spacing.xxl)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
     }
@@ -100,18 +111,18 @@ struct StepRow<Actions: View>: View {
     @ViewBuilder var actions: Actions
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(alignment: .top, spacing: DS.Spacing.m) {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
                 .foregroundStyle(done ? AnyShapeStyle(DS.Tone.ready) : AnyShapeStyle(.tertiary))
                 .contentTransition(.symbolEffect(.replace))
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text(title).font(.headline)
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if !done { actions.padding(.top, 8) }
+                if !done { actions.padding(.top, DS.Spacing.s) }
             }
             Spacer(minLength: 0)
         }

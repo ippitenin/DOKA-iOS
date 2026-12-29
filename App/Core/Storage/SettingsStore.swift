@@ -37,6 +37,7 @@ final class SettingsStore: ObservableObject {
         static let systemDictionaryEnabled = "systemDictionaryEnabled"
         static let silenceRemoval = "silenceRemoval"
         static let soundsEnabled = "soundsEnabled"
+        static let hapticsEnabled = "hapticsEnabled"
         static let keepAlive = "keepAlive"
         static let saveHistory = "saveHistory"
     }
@@ -82,6 +83,14 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(soundsEnabled, forKey: Keys.soundsEnabled) }
     }
 
+    /// Отдача под пальцем. Раньше выключалась вместе со звуками.
+    @Published var hapticsEnabled: Bool {
+        didSet {
+            defaults.set(hapticsEnabled, forKey: Keys.hapticsEnabled)
+            Haptics.isEnabled = hapticsEnabled
+        }
+    }
+
     @Published var saveHistory: Bool {
         didSet { defaults.set(saveHistory, forKey: Keys.saveHistory) }
     }
@@ -101,6 +110,7 @@ final class SettingsStore: ObservableObject {
         systemDictionaryEnabled = defaults.object(forKey: Keys.systemDictionaryEnabled) as? Bool ?? true
         silenceRemoval = defaults.object(forKey: Keys.silenceRemoval) as? Bool ?? true
         soundsEnabled = defaults.object(forKey: Keys.soundsEnabled) as? Bool ?? true
+        hapticsEnabled = defaults.object(forKey: Keys.hapticsEnabled) as? Bool ?? true
         saveHistory = defaults.object(forKey: Keys.saveHistory) as? Bool ?? true
         keepAlive = defaults.bool(forKey: Keys.keepAlive)
         if let data = defaults.data(forKey: Keys.replacements),
@@ -109,6 +119,7 @@ final class SettingsStore: ObservableObject {
         } else {
             replacements = []
         }
+        Haptics.isEnabled = hapticsEnabled
         #if DEBUG
         importReplacements()
         #endif

@@ -25,6 +25,8 @@ final class StandbyController: ObservableObject {
     /// До какого времени дежурим; nil — не дежурим.
     @Published private(set) var activeUntil: Date?
     var isActive: Bool { activeUntil != nil }
+    /// Микрофон не дался. Отличает неудачу от первых мгновений запуска.
+    @Published private(set) var hasFailed = false
     /// Дежурство кончилось само: по сроку или из-за потери микрофона.
     var onEnd: (() -> Void)?
 
@@ -44,11 +46,13 @@ final class StandbyController: ObservableObject {
     func resume() {
         do {
             if !microphone.isStandbyRunning { try microphone.startStandby() }
+            hasFailed = false
             prolong()
             DebugLog.write("дежурство до \(activeUntil?.description ?? "-")")
         } catch {
             DebugLog.write("дежурство не включилось: \(error as NSError)")
             end()
+            hasFailed = true
         }
     }
 
@@ -63,6 +67,7 @@ final class StandbyController: ObservableObject {
         timer = nil
         activeUntil = nil
         interruptedUntil = nil
+        hasFailed = false
         microphone.stopStandby()
     }
 
@@ -76,6 +81,7 @@ final class StandbyController: ObservableObject {
             DebugLog.write("микрофон дежурства потерян: \(error as NSError)")
             let deadline = activeUntil
             end()
+            hasFailed = true
             interruptedUntil = deadline
         }
     }
@@ -87,6 +93,7 @@ final class StandbyController: ObservableObject {
         interruptedUntil = nil
         do {
             try microphone.startStandby()
+            hasFailed = false
             schedule(until: deadline)
             DebugLog.write("дежурство вернулось после прерывания")
         } catch {

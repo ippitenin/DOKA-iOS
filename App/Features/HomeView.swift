@@ -2,37 +2,49 @@ import SwiftUI
 import UIKit
 
 /// Главный экран: DOKA готова, последняя диктовка и кнопка записи под пальцем.
+///
+/// У каждого блока своё постоянное место. Во время записи шапка меняется на
+/// время, а карточки гаснут, но размеры остаются, и ничего не сдвигается.
 struct HomeView: View {
     @EnvironmentObject private var dictation: DictationController
-    @EnvironmentObject private var settings: SettingsStore
     @ObservedObject private var history = HistoryStore.shared
     @ObservedObject private var setup = SetupStatus.shared
     @Binding var showSetup: Bool
+    let openSettings: () -> Void
 
-    @AppStorage("setupCardHidden") private var setupCardHidden = false
     @State private var microphoneDenied = false
     @State private var showCopied = false
+    @State private var height: CGFloat = 0
+    @State private var logoBottom: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var lastText: String? { dictation.lastText ?? history.lastText }
+    private var isBusy: Bool { dictation.state.isBusy }
 
     var body: some View {
-        // Обычно всё помещается и стоит по центру, при крупном шрифте или на
-        // маленьком экране включается прокрутка.
-        ViewThatFits(in: .vertical) {
-            content.frame(maxHeight: .infinity)
-            ScrollView { content.padding(.vertical, 12) }.scrollIndicators(.hidden)
+        ScrollView {
+            VStack(spacing: 0) {
+                Spacer(minLength: DS.Spacing.s)
+                header
+                Spacer(minLength: DS.Spacing.xl)
+                cards
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, DS.Spacing.screen)
+            // Высота экрана, а при крупном шрифте сколько нужно, с прокруткой.
+            .frame(maxWidth: .infinity, minHeight: height)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .safeAreaInset(edge: .bottom) { bottomBar }
+        .scrollIndicators(.hidden)
+        .scrollBounceBehavior(.basedOnSize)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
         .background { ambient.ignoresSafeArea() }
         .dsScreen()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink(value: HomeRoute.settings) {
-                    Image(systemName: "gearshape")
-                }
-                .accessibilityLabel(L("tab.settings"))
+                NavigationLink(value: HomeRoute.settings) { Image(systemName: "gearshape") }
+                    .accessibilityLabel(L("tab.settings"))
+                    .accessibilityIdentifier("home.settings")
             }
         }
         .alert(L("microphone.denied.title"), isPresented: $microphoneDenied) {
@@ -41,52 +53,59 @@ struct HomeView: View {
         } message: {
             Text(L("microphone.denied.message"))
         }
-        .onChange(of: dictation.copies) { _, _ in confirmCopy() }
+        .task(id: dictation.copies) {
+            guard dictation.copies > 0 else { return }
+            showCopied = true
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            showCopied = false
+        }
     }
 
-    // MARK: - Середина
+    // MARK: - Шапка
 
-    private var content: some View {
-        VStack(spacing: 0) {
-            Spacer(minLength: 0)
-            Group {
-                switch dictation.state {
-                case .recording(let startedAt): recordingHeader(startedAt)
-                case .transcribing: transcribingHeader
-                case .idle, .error: readyHeader
+    /// Место всегда по размеру готового вида, остальные стоят в его центре.
+    private var header: some View {
+        readyHeader
+            .opacity(isBusy ? 0 : 1)
+            .accessibilityHidden(isBusy)
+            .overlay {
+                ZStack {
+                    if case .recording(let startedAt) = dictation.state {
+                        recordingHeader(startedAt).transition(.opacity)
+                    } else if dictation.state == .transcribing {
+                        Text(L("dictation.transcribing"))
+                            .font(.title.bold())
+                            .transition(.opacity)
+                    }
                 }
             }
-            .transition(.opacity)
-            Spacer(minLength: 24)
-            if !dictation.state.isBusy {
-                cards.transition(.opacity)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, DS.Spacing.screen)
-        .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.state.isBusy)
-        .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.state.isRecording)
+            .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.state)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("home.header")
     }
 
     private var readyHeader: some View {
         VStack(spacing: 0) {
-            DokaBrandLogo(size: 116)
-                .padding(.bottom, 22)
+            // На низком экране логотип меньше, чтобы всё поместилось без прокрутки.
+            DokaBrandLogo(size: height > 0 && height < 480 ? 72 : 112)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { logoBottom = $0 }
+                .padding(.bottom, DS.Spacing.xl)
             Text(L("home.ready.title"))
-                .font(.title.bold())
+                .font(.title2.bold())
                 .multilineTextAlignment(.center)
-                .padding(.bottom, 6)
+                .padding(.bottom, DS.Spacing.xs)
             Text(L("home.ready.subtitle"))
-                .font(.callout)
+                .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
     }
 
     private func recordingHeader(_ startedAt: Date) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: DS.Spacing.s) {
             RecordingClock(startedAt: startedAt)
-                .font(.system(size: 76, weight: .semibold, design: .rounded))
+                .font(.system(size: 72, weight: .semibold, design: .rounded))
             Text(L("dictation.speak"))
                 .font(.title3)
                 .foregroundStyle(.secondary)
@@ -94,91 +113,79 @@ struct HomeView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private var transcribingHeader: some View {
-        Text(L("dictation.transcribing"))
-            .font(.title.bold())
-    }
+    // MARK: - Карточки
 
     private var cards: some View {
         VStack(spacing: DS.Spacing.stack) {
-            EngineStatusCard()
-            if !setup.isComplete, !setupCardHidden {
-                SetupCard(onOpen: { showSetup = true }, onHide: { setupCardHidden = true })
-            } else {
-                StandbyCard()
-            }
-            if let lastText { LastDictationCard(text: lastText) }
+            if setup.keyboardAdded { StandbyCard() } else { KeyboardInvitation { showSetup = true } }
+            LastDictationCard(text: lastText)
         }
+        .opacity(isBusy ? 0 : 1)
+        .allowsHitTesting(!isBusy)
+        .accessibilityHidden(isBusy)
+        .animation(reduceMotion ? nil : DS.Anim.section, value: isBusy)
     }
 
     // MARK: - Низ и фон
 
     private var bottomBar: some View {
-        VStack(spacing: 10) {
-            if case .error(let message) = dictation.state, dictation.readiness.isReady {
-                notice(message, symbol: "exclamationmark.triangle.fill", tint: DS.Tone.warning)
-            } else if showCopied {
-                notice(L("dictation.copied"), symbol: "checkmark.circle.fill", tint: DS.Tone.ready)
-            }
+        VStack(spacing: DS.Spacing.s) {
+            // Постоянная полоса под сообщения: они появляются, ничего не двигая.
+            ZStack { notice }
+                .frame(height: DS.touch)
+                .animation(reduceMotion ? nil : DS.Anim.section, value: showCopied)
+                .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.state)
             RecordControl(onStart: start)
         }
-        .padding(.bottom, 14)
-        .animation(reduceMotion ? nil : DS.Anim.section, value: showCopied)
-        .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.state)
-    }
-
-    private func notice(_ text: String, symbol: String, tint: Color) -> some View {
-        Label {
-            Text(text)
-        } icon: {
-            Image(systemName: symbol).foregroundStyle(tint)
-        }
-        .font(.subheadline.weight(.medium))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .glassCapsule()
         .padding(.horizontal, DS.Spacing.screen)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
+        .padding(.bottom, DS.Spacing.m)
     }
 
     @ViewBuilder
+    private var notice: some View {
+        if case .error(let message) = dictation.state, dictation.readiness.isReady {
+            NoticePill(text: message, symbol: "exclamationmark.triangle.fill", tint: DS.Tone.warning)
+        } else if isBusy {
+            EmptyView()
+        } else if showCopied {
+            NoticePill(text: L("dictation.copied"), symbol: "checkmark.circle.fill", tint: DS.Tone.ready)
+        } else {
+            EngineNotice(openSettings: openSettings)
+        }
+    }
+
     private var ambient: some View {
-        ZStack {
-            // У заголовка слова гаснут: на телефоне он занимает всю ширину.
+        ZStack(alignment: .top) {
+            // Слова плывут только по бокам логотипа: ниже их перекрывали бы
+            // заголовок и карточки, и торчали бы обрывки.
             FloatingWordsView()
+                .frame(height: logoBottom)
                 .mask {
                     LinearGradient(stops: [
-                        .init(color: .black, location: 0.30), .init(color: .clear, location: 0.35),
-                        .init(color: .clear, location: 0.46), .init(color: .black, location: 0.50)
+                        .init(color: .clear, location: 0.28), .init(color: .black, location: 0.48),
+                        .init(color: .black, location: 0.82), .init(color: .clear, location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                 }
-                .opacity(dictation.state.isBusy ? 0 : 1)
+                .opacity(isBusy ? 0 : 1)
             if dictation.state.isRecording {
                 ScreenGlow { Double(dictation.audioLevel) }
                     .transition(.opacity)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(DS.Anim.section, value: dictation.state)
     }
 
     // MARK: - Действия
 
     private func start() {
-        Task {
-            guard await setup.requestMicrophone() else {
-                microphoneDenied = true
-                return
+        guard setup.microphoneGranted else {
+            Task {
+                if await setup.requestMicrophone() { dictation.toggle() } else { microphoneDenied = true }
             }
-            dictation.toggle()
+            return
         }
-    }
-
-    private func confirmCopy() {
-        showCopied = true
-        Task {
-            try? await Task.sleep(for: .seconds(2.5))
-            showCopied = false
-        }
+        dictation.toggle()
     }
 }
 
@@ -192,9 +199,10 @@ enum SystemSettings {
 
 // MARK: - Карточки
 
-/// Последняя диктовка с быстрым копированием.
+/// Последняя диктовка. Место под две строки занято всегда, поэтому новая
+/// диктовка соседей не сдвигает.
 private struct LastDictationCard: View {
-    let text: String
+    let text: String?
 
     private var title: some View {
         Text(L("home.lastDictation"))
@@ -204,33 +212,54 @@ private struct LastDictationCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: DS.Spacing.s) {
             // При крупном шрифте кнопка встаёт под подписью.
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) {
+                HStack(spacing: DS.Spacing.m) {
                     title
                     Spacer(minLength: 0)
-                    CopyButton(text: text)
+                    copyButton
                 }
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: DS.Spacing.s) {
                     title
-                    CopyButton(text: text)
+                    copyButton
                 }
             }
-            Text(text)
-                .lineLimit(3)
+            Text(text ?? L("home.lastDictation.empty"))
+                .foregroundStyle(text == nil ? .secondary : .primary)
+                .lineLimit(2, reservesSpace: true)
+                .accessibilityIdentifier("excerpt")
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(DS.Spacing.cardPadding)
-        .glassSurface(interactive: true)
+        .glassSurface()
         .contextMenu {
-            ShareLink(item: text) { Label(L("common.share"), systemImage: "square.and.arrow.up") }
+            if let text { ShareLink(item: text) { Label(L("common.share"), systemImage: "square.and.arrow.up") } }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.last")
+    }
+
+    private var copyButton: some View {
+        CopyButton(text: text ?? "")
+            .opacity(text == nil ? 0 : 1)
+            .disabled(text == nil)
+            .accessibilityHidden(text == nil)
     }
 }
 
 /// Дежурство для клавиатуры: включено ли и до какого времени.
 struct StandbyCard: View {
+    var body: some View {
+        StandbyRow()
+            .glassSurface()
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("home.keyboard")
+    }
+}
+
+/// Та же строка нужна на странице клавиатуры в настройках.
+struct StandbyRow: View {
     @EnvironmentObject private var settings: SettingsStore
     @EnvironmentObject private var standby: StandbyController
 
@@ -241,15 +270,15 @@ struct StandbyCard: View {
                 .labelsHidden()
                 .tint(DS.accent)
         }
-        .padding(.vertical, 4)
-        .glassSurface()
     }
 
     /// Переключатель показывает желание, подпись то, что происходит.
     private var status: String {
         guard settings.keepAlive else { return L("standby.off") }
-        guard let until = standby.activeUntil else { return L("standby.failed") }
-        return L("standby.until", until.formatted(date: .omitted, time: .shortened))
+        if let until = standby.activeUntil {
+            return L("standby.until", until.formatted(date: .omitted, time: .shortened))
+        }
+        return standby.hasFailed ? L("standby.failed") : L("standby.on")
     }
 
     private var enabled: Binding<Bool> {
@@ -260,83 +289,81 @@ struct StandbyCard: View {
     }
 }
 
-/// Приглашение закончить настройку клавиатуры.
-private struct SetupCard: View {
-    let onOpen: () -> Void
-    let onHide: () -> Void
+/// Клавиатуры ещё нет в списке: строка целиком ведёт в первые шаги.
+private struct KeyboardInvitation: View {
+    let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            IconTile(symbol: "keyboard.fill", color: DS.Tile.keyboard, size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L("setup.card.title")).font(.headline)
-                Text(L("setup.card.subtitle"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 4)
-            Button(L("setup.card.open"), action: onOpen)
-                .dsProminentButton()
-                .controlSize(.small)
-            Button(action: onHide) {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .contentShape(Rectangle().inset(by: -12))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(L("common.hide"))
+        Button(action: action) {
+            CardLink(title: L("standby.title"), icon: IconTile(symbol: "keyboard.fill", color: DS.Tile.keyboard),
+                     subtitle: L("setup.card.subtitle"))
+                .glassSurface(interactive: true)
         }
-        .padding(DS.Spacing.cardPadding)
-        .glassSurface()
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("home.keyboard")
     }
 }
 
-/// Движок ещё не готов: загрузка, нет ключа, не поддерживается.
-private struct EngineStatusCard: View {
-    @EnvironmentObject private var dictation: DictationController
+// MARK: - Сообщения
+
+/// Короткое сообщение над кнопкой записи.
+private struct NoticePill: View {
+    let text: String
+    let symbol: String
+    let tint: Color
 
     var body: some View {
-        switch dictation.readiness {
-        case .ready:
-            EmptyView()
-        case .preparing:
-            row { ProgressView() } text: { Text(L("common.preparing")) }
-        case .downloading(let progress):
-            VStack(alignment: .leading, spacing: 10) {
-                Text(L("common.downloading")).font(.subheadline)
-                ProgressView(value: progress).tint(DS.accent)
+        Label {
+            Text(text)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(tint)
+        }
+        .font(.subheadline.weight(.medium))
+        .padding(.horizontal, DS.Spacing.l)
+        .frame(minHeight: 40)
+        .glassCapsule()
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
+        .accessibilityIdentifier("home.notice")
+    }
+}
+
+/// Движок не готов: модель качается, нет ключа, не поддерживается. Короткую
+/// подготовку не показываем, иначе сообщение мигало бы на каждом запуске.
+private struct EngineNotice: View {
+    @EnvironmentObject private var dictation: DictationController
+    let openSettings: () -> Void
+    @State private var isSlow = false
+
+    var body: some View {
+        ZStack {
+            switch dictation.readiness {
+            case .ready:
+                EmptyView()
+            case .preparing:
+                if isSlow { NoticePill(text: L("common.preparing"), symbol: "hourglass", tint: DS.accentText) }
+            case .downloading(let progress):
+                ProgressView(value: progress) { Text(L("common.downloading")).font(.footnote) }
+                    .tint(DS.accent)
+            case .needsDownload:
+                button(L("error.modelNotDownloaded"), "arrow.down.circle.fill")
+            case .needsAPIKey:
+                button(L("error.noAPIKey"), "key.fill")
+            case .unsupported(let reason), .failed(let reason):
+                button(reason, "exclamationmark.triangle.fill")
             }
-            .padding(DS.Spacing.cardPadding)
-            .glassSurface()
-        case .needsDownload:
-            row { symbol("arrow.down.circle", DS.accent) } text: { Text(L("error.modelNotDownloaded")) } action: {
-                Button(L("common.download")) { Task { await dictation.prepareActiveEngine() } }
-                    .dsProminentButton()
-                    .controlSize(.small)
-            }
-        case .needsAPIKey:
-            row { symbol("key.fill", DS.Tone.warning) } text: { Text(L("error.noAPIKey")) }
-        case .unsupported(let reason):
-            row { symbol("exclamationmark.triangle.fill", DS.Tone.warning) } text: { Text(reason) }
-        case .failed(let reason):
-            row { symbol("xmark.octagon.fill", DS.Tone.danger) } text: { Text(reason) }
+        }
+        .task(id: dictation.readiness) {
+            isSlow = false
+            try? await Task.sleep(for: .seconds(1))
+            guard !Task.isCancelled else { return }
+            isSlow = true
         }
     }
 
-    private func symbol(_ name: String, _ color: Color) -> some View {
-        Image(systemName: name).foregroundStyle(color)
-    }
-
-    private func row(@ViewBuilder icon: () -> some View, @ViewBuilder text: () -> some View,
-                     @ViewBuilder action: () -> some View = { EmptyView() }) -> some View {
-        HStack(spacing: 12) {
-            icon()
-            text().font(.subheadline)
-            Spacer(minLength: 0)
-            action()
-        }
-        .padding(DS.Spacing.cardPadding)
-        .glassSurface()
+    private func button(_ text: String, _ symbol: String) -> some View {
+        Button(action: openSettings) { NoticePill(text: text, symbol: symbol, tint: DS.Tone.warning) }
+            .buttonStyle(.plain)
     }
 }

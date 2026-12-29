@@ -7,7 +7,7 @@ struct Card<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: DS.Spacing.s) {
             if let header {
                 Text(header)
                     .font(.subheadline.weight(.semibold))
@@ -16,7 +16,7 @@ struct Card<Content: View>: View {
                     .accessibilityAddTraits(.isHeader)
             }
             VStack(alignment: .leading, spacing: 0) { content }
-                .padding(.vertical, 4)
+                .padding(.vertical, DS.Spacing.xs)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .glassSurface()
             if let footer {
@@ -37,7 +37,7 @@ struct CardScroll<Content: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.stack) { content }
                 .padding(.horizontal, DS.Spacing.screen)
-                .padding(.vertical, 8)
+                .padding(.vertical, DS.Spacing.s)
         }
         .scrollIndicators(.hidden)
         .dsScreen()
@@ -67,25 +67,26 @@ struct CardRow<Control: View>: View {
     @ViewBuilder var control: Control
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.Spacing.m) {
             icon
             VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(title)
+                HStack(spacing: DS.Spacing.s) {
+                    Text(title).fixedSize(horizontal: false, vertical: true)
                     if let help { HelpBubble(text: help) }
                 }
                 if let subtitle {
                     Text(subtitle)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: DS.Spacing.s)
             control
         }
         .padding(.horizontal, DS.Spacing.cardPadding)
-        .padding(.vertical, 8)
-        .frame(minHeight: 52)
+        .padding(.vertical, DS.Spacing.s)
+        .frame(minHeight: subtitle == nil ? 52 : 64)
     }
 }
 
@@ -109,17 +110,18 @@ struct CardToggle: View {
 struct CardLink: View {
     let title: String
     var icon: IconTile?
+    var subtitle: String?
     var value: String?
 
     var body: some View {
-        CardRow(title: title, icon: icon) {
-            HStack(spacing: 8) {
+        CardRow(title: title, icon: icon, subtitle: subtitle) {
+            HStack(spacing: DS.Spacing.s) {
                 if let value {
                     Text(value)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                Image(systemName: "chevron.right")
+                Image(systemName: "chevron.forward")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }

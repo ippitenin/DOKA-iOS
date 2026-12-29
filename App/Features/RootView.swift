@@ -16,7 +16,7 @@ struct RootView: View {
         TabView(selection: $section) {
             Tab(value: AppSection.home) {
                 NavigationStack(path: $homePath) {
-                    HomeView(showSetup: $showSetup)
+                    HomeView(showSetup: $showSetup) { homePath.append(HomeRoute.settings) }
                         .navigationDestination(for: HomeRoute.self) { _ in SettingsView() }
                 }
             } label: {
@@ -35,7 +35,6 @@ struct RootView: View {
                 NavigationStack { DashboardView() }
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
         .recordingAccessory(isShown: dictation.state.isBusy && section != .home)
         .sheet(isPresented: $showSetup) { SetupView() }
         .onAppear {

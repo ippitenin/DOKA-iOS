@@ -14,7 +14,7 @@ struct RecordControl: View {
     var body: some View {
         ZStack {
             if dictation.state.isBusy {
-                HStack(spacing: 14) {
+                HStack(spacing: DS.Spacing.l) {
                     sideButton("xmark", label: L("common.cancel")) { dictation.cancel() }
                     drop
                     sideButton("checkmark", label: L("dictation.stop"), prominent: true) { dictation.toggle() }
@@ -42,7 +42,7 @@ struct RecordControl: View {
             Label(L("dictation.start"), systemImage: "mic.fill")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 34)
+                .padding(.horizontal, DS.Spacing.xxl)
                 .frame(height: 64)
                 .background(LinearGradient(colors: [DS.accent, DS.coral], startPoint: .top, endPoint: .bottom),
                             in: Capsule(style: .continuous))
@@ -52,6 +52,8 @@ struct RecordControl: View {
         }
         .buttonStyle(RecordPressStyle())
         .accessibilityHint(L("dictation.start.hint"))
+        .accessibilityIdentifier("record.start")
+        .onAppear { Haptics.prepare() }
     }
 
     /// Капелька тоже кнопка: остановить можно, не целясь в галочку.
@@ -63,6 +65,7 @@ struct RecordControl: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(dictation.state.isRecording ? L("dictation.stop") : L("dictation.transcribing"))
+        .accessibilityIdentifier("record.drop")
     }
 
     private func sideButton(_ symbol: String, label: String, prominent: Bool = false,
@@ -78,6 +81,7 @@ struct RecordControl: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityIdentifier(prominent ? "record.stop" : "record.cancel")
     }
 }
 
@@ -95,7 +99,7 @@ struct MiniRecorder: View {
     @EnvironmentObject private var dictation: DictationController
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: DS.Spacing.m) {
             RecordingDrop(phase: dictation.state.isRecording ? .recording : .transcribing,
                           size: CGSize(width: 76, height: 28), halo: false) { Double(dictation.audioLevel) }
             if case .recording(let startedAt) = dictation.state {
@@ -114,7 +118,7 @@ struct MiniRecorder: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, DS.Spacing.l)
     }
 }
 

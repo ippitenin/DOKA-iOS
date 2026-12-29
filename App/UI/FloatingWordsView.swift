@@ -17,8 +17,7 @@ struct FloatingWordsView: UIViewRepresentable {
 
     final class WordsView: UIView {
         private static let words = [
-            "Привет", "Hello", "Hola", "Bonjour", "Ciao", "Hallo", "Olá", "你好", "こんにちは",
-            "안녕", "Merhaba", "Hej", "Голос", "Voice", "Texte", "Слова", "Speak", "Текст"
+            "Привет", "Hello", "Hola", "Bonjour", "Ciao", "你好", "Olá", "Voice", "Слова", "안녕"
         ]
         /// Одинаковый круг и равные сдвиги держат слова на расстоянии друг от друга.
         private static let cycle: CFTimeInterval = 26
@@ -69,7 +68,7 @@ struct FloatingWordsView: UIViewRepresentable {
             }
             path.calculationMode = .cubic
 
-            let peak = 0.05 + Self.random(index, 7.3) * 0.08
+            let peak = 0.10 + Self.random(index, 7.3) * 0.10
             let fade = CAKeyframeAnimation(keyPath: "opacity")
             fade.values = (0...8).map { peak * sin(.pi * Double($0) / 8) }
 

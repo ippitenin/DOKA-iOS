@@ -27,12 +27,20 @@ enum DS {
         static let key: CGFloat = 9
     }
 
+    /// Шкала отступов. Чисел мимо неё в вёрстке нет.
     enum Spacing {
-        /// Поля экрана.
-        static let screen: CGFloat = 20
-        static let cardPadding: CGFloat = 16
+        static let xs: CGFloat = 4
+        static let s: CGFloat = 8
+        static let m: CGFloat = 12
+        static let l: CGFloat = 16
+        static let xl: CGFloat = 24
+        static let xxl: CGFloat = 32
+
+        /// Поля экрана: на одной линии с большим заголовком и строками списков.
+        static let screen: CGFloat = l
+        static let cardPadding: CGFloat = l
         /// Между карточками.
-        static let stack: CGFloat = 14
+        static let stack: CGFloat = m
     }
 
     /// Палец, меньше нельзя.
@@ -112,6 +120,12 @@ enum DS {
         static let warning = Color(red: 1.0, green: 0.70, blue: 0.28)
         static let danger = Color(red: 1.0, green: 0.36, blue: 0.36)
         static let ready = Color(red: 0.36, green: 0.80, blue: 0.56)
+        /// Он же для текста, на светлом фоне темнее.
+        static let readyText = Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0.36, green: 0.80, blue: 0.56, alpha: 1)
+                : UIColor(red: 0.09, green: 0.49, blue: 0.29, alpha: 1)
+        })
     }
 
     /// Плитки разделов, приглушённые, как в сайдбаре Mac-версии.

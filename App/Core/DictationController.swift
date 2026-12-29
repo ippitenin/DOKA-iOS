@@ -34,7 +34,7 @@ final class DictationController: ObservableObject {
     @Published private(set) var copies = 0
     /// Готовность активного движка. Обновляется по событию, а не из тела вью:
     /// у сетевого движка внутри чтение Keychain, на каждый кадр это дорого.
-    @Published private(set) var readiness: EngineReadiness = .preparing
+    @Published private(set) var readiness: EngineReadiness
 
     private let recorder: AudioRecorder
     let standby: StandbyController
@@ -52,6 +52,8 @@ final class DictationController: ObservableObject {
     init() {
         recorder = AudioRecorder()
         standby = StandbyController(microphone: recorder)
+        // Сразу, до первого кадра: иначе при запуске мигала «Подготовка…».
+        readiness = SpeechEngineFactory.engine(for: SettingsStore.shared.engineID).readiness
         DebugLog.write("— запуск —")
         DebugLog.startHeartbeat()
         recorder.onLevel = { [weak self] level in
@@ -94,8 +96,7 @@ final class DictationController: ObservableObject {
         }
         #if DEBUG
         // Готовый результат на экране диктовки, для scripts/screenshots.sh.
-        lastText = ProcessInfo.processInfo.environment["DOKA_DEMO_TEXT"]
-        showDemoState(ProcessInfo.processInfo.environment["DOKA_DEMO_STATE"])
+        showDemoState(Demo.state)
         // Отладочный канал: прогон движка на синтезированной речи.
         KeyboardChannel.observe("com.pitenin.doka.debug.selftest") { [weak self] in
             guard let self else { return }
@@ -174,18 +175,38 @@ final class DictationController: ObservableObject {
     /// голос изображает синус.
     private func showDemoState(_ name: String?) {
         switch name {
-        case "recording": state = .recording(startedAt: Date().addingTimeInterval(-12))
-        case "transcribing": state = .transcribing
-        case "error": state = .error(message: L("error.emptyText"))
+        case "recording": transition(to: .recording(startedAt: Date().addingTimeInterval(-12)))
+        case "transcribing": transition(to: .transcribing)
+        case "error": transition(to: .error(message: L("error.emptyText")))
         default: return
         }
+        drawDemoVoice()
+    }
+
+    private func drawDemoVoice() {
         Task { [weak self] in
             var time = 0.0
-            while let self, !Task.isCancelled {
+            while let self, self.state.isBusy {
                 self.audioLevel = Float(0.62 + 0.3 * sin(time * 5) * sin(time * 1.7))
                 time += 1 / 30
                 try? await Task.sleep(for: .milliseconds(33))
             }
+        }
+    }
+
+    /// Диктовка для тестов интерфейса: те же состояния и та же отдача.
+    private func finishDemoRecording() {
+        Haptics.play(.stop)
+        transition(to: .transcribing)
+        let gen = generation
+        Task {
+            try? await Task.sleep(for: .milliseconds(700))
+            guard generation == gen else { return }
+            if Demo.fails { return fail(L("error.emptyText"), origin: .inApp) }
+            lastText = Demo.text
+            copies += 1
+            Haptics.play(.success)
+            transition(to: .idle)
         }
     }
 
@@ -206,7 +227,7 @@ final class DictationController: ObservableObject {
             return
         }
         TextDelivery.reportFailure(L("error.cancelled"), origin: origin)
-        SoundPlayer.play(.cancel)
+        if origin == .inApp { Haptics.play(.warning) }
         transition(to: .idle)
     }
 
@@ -220,6 +241,15 @@ final class DictationController: ObservableObject {
             return
         }
         self.origin = origin
+        // Толчок до открытия файла, чтобы не попасть в запись. В клавиатуре
+        // отдачей занимается она сама: приложение в это время в фоне.
+        if origin == .inApp { Haptics.play(.start) }
+        #if DEBUG
+        if Demo.isOn {
+            transition(to: .recording(startedAt: Date()))
+            return drawDemoVoice()
+        }
+        #endif
 
         let engine = SpeechEngineFactory.engine(for: settings.engineID)
         readiness = engine.readiness
@@ -240,17 +270,20 @@ final class DictationController: ObservableObject {
         }
         TextDelivery.confirmStart(origin: origin)
         standby.extend()
-        SoundPlayer.play(.recordStart)
         transition(to: .recording(startedAt: Date()))
     }
 
     private func finishRecording() {
         guard state.isRecording else { return }
+        #if DEBUG
+        if Demo.isOn { return finishDemoRecording() }
+        #endif
         guard let result = recorder.stop() else {
             fail(L("error.saveRecordingFailed"), origin: origin)
             return
         }
         SoundPlayer.play(.recordStop)
+        if origin == .inApp { Haptics.play(.stop) }
 
         guard result.duration >= Self.minDuration else {
             try? FileManager.default.removeItem(at: result.url)
@@ -315,7 +348,10 @@ final class DictationController: ObservableObject {
             }
             lastText = text
             TextDelivery.deliver(text, origin: origin)
-            if origin == .inApp { copies += 1 }
+            if origin == .inApp {
+                copies += 1
+                Haptics.play(.success)
+            }
             standby.extend()
             DebugLog.write("текст отдан, знаков: \(text.count), просила клавиатура: \(origin != .inApp)")
             transition(to: .idle)
@@ -347,6 +383,7 @@ final class DictationController: ObservableObject {
     /// причину и перестаёт ждать.
     private func fail(_ message: String, origin: DictationOrigin) {
         TextDelivery.reportFailure(message, origin: origin)
+        if origin == .inApp { Haptics.play(.error) }
         showError(message)
     }
 

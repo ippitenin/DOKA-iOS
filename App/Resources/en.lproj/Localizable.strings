@@ -132,7 +132,6 @@
 "common.share" = "Share";
 "common.done" = "Done";
 "common.help" = "More info";
-"common.hide" = "Hide";
 "common.openSettings" = "Open Settings";
 "dictation.start" = "Dictate";
 "dictation.start.hint" = "Start recording";
@@ -148,9 +147,7 @@
 "standby.help" = "To let you dictate from the keyboard in other apps, DOKA stays on standby with the microphone on and an orange dot at the top of the screen. Audio between dictations is not saved. Standby turns off after an hour without dictation; open DOKA to turn it back on.";
 "microphone.denied.title" = "No access to the microphone";
 "microphone.denied.message" = "Allow DOKA to use the microphone in Settings to start recording.";
-"setup.card.title" = "DOKA keyboard";
 "setup.card.subtitle" = "Dictate in any app";
-"setup.card.open" = "Set up";
 "setup.title" = "Welcome to DOKA";
 "setup.subtitle" = "Three steps and you can dictate in any app.";
 "setup.later" = "Later";
@@ -166,3 +163,5 @@
 "setup.try.title" = "Try it";
 "setup.try.placeholder" = "Tap here and dictate something";
 "setup.try.help" = "The globe key switches to DOKA. Hold it to pick from the list.";
+"home.lastDictation.empty" = "Your text will show up here once you dictate something.";
+"standby.on" = "On standby";

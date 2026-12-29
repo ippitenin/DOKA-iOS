@@ -18,7 +18,7 @@ struct SetupView: View {
                     tryIt
                 }
                 .padding(.horizontal, DS.Spacing.screen)
-                .padding(.bottom, 24)
+                .padding(.bottom, DS.Spacing.xl)
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
@@ -27,7 +27,7 @@ struct SetupView: View {
                     Button { dismiss() } label: { Text(L("common.done")).frame(maxWidth: .infinity) }
                         .dsProminentButton()
                         .padding(.horizontal, DS.Spacing.screen)
-                        .padding(.bottom, 8)
+                        .padding(.bottom, DS.Spacing.s)
                 }
             }
             .toolbar {
@@ -40,9 +40,9 @@ struct SetupView: View {
     }
 
     private var header: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: DS.Spacing.s) {
             DokaBrandLogo(size: 84)
-                .padding(.bottom, 10)
+                .padding(.bottom, DS.Spacing.s)
             Text(L("setup.title"))
                 .font(.title.bold())
                 .multilineTextAlignment(.center)
@@ -52,7 +52,7 @@ struct SetupView: View {
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.bottom, 10)
+        .padding(.bottom, DS.Spacing.s)
     }
 
     private var steps: some View {
@@ -90,7 +90,7 @@ struct SetupView: View {
             TextField(L("setup.try.placeholder"), text: $sample, axis: .vertical)
                 .lineLimit(2...5)
                 .padding(.horizontal, DS.Spacing.cardPadding)
-                .padding(.vertical, 12)
+                .padding(.vertical, DS.Spacing.m)
         }
     }
 }
