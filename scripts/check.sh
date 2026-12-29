@@ -28,6 +28,12 @@ run() {
   xcodebuild -project DOKA.xcodeproj -scheme DOKA -sdk iphonesimulator \
     -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath "$DERIVED" "$@"
 }
+# На свежем сервере служба симуляторов просыпается не сразу, и сборка падает со
+# словами «нет такого устройства».
+for _ in $(seq 30); do
+  xcrun simctl list devices available | grep -q "$SIM (" && break
+  sleep 2
+done
 if ! run build-for-testing > "$LOG" 2>&1; then
   grep -E "error:" "$LOG" | grep -v 'builtin-' | sort -u | head -40
   echo "Сборка не прошла, полный журнал: $LOG"
