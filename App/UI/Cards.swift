@@ -29,6 +29,11 @@ struct Card<Content: View>: View {
     }
 }
 
+extension Card {
+    /// Начало текста после плитки: поле, плитка, промежуток.
+    static var textEdge: CGFloat { DS.Spacing.cardPadding + 30 + DS.Spacing.m }
+}
+
 /// Прокрутка карточек с полями экрана.
 struct CardScroll<Content: View>: View {
     @ViewBuilder var content: Content

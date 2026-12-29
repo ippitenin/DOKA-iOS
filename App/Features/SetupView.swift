@@ -19,6 +19,7 @@ struct SetupView: View {
                         header
                         steps
                         tryIt.id(Self.field)
+                        guide
                     }
                     .padding(.horizontal, DS.Spacing.screen)
                     .padding(.bottom, DS.Spacing.xl)
@@ -115,6 +116,16 @@ struct SetupView: View {
                     .controlSize(.small)
                     .accessibilityIdentifier("setup.openSettings")
             }
+        }
+    }
+
+    private var guide: some View {
+        Card {
+            NavigationLink { GuideView(opensSetup: false) } label: {
+                CardLink(title: L("guide.title"), icon: IconTile(symbol: "questionmark", color: DS.accent))
+            }
+            .dsPressable()
+            .accessibilityIdentifier("setup.guide")
         }
     }
 

@@ -16,11 +16,11 @@ final class SettingsLayoutTests: XCTestCase {
             app.switches.element(boundBy: index).tap()
             layout.assertUnchanged("переключатель \(index) возвращён")
         }
-        app.element("settings.quickStart").tap()
-        XCTAssertTrue(app.staticTexts["Кнопка действия"].appears())
+        app.element("settings.guide").tap()
+        XCTAssertTrue(app.element("guide.app").appears())
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.element("settings.engine").appears())
-        layout.assertUnchanged("открыли быстрый запуск и вернулись")
+        layout.assertUnchanged("открыли справку и вернулись")
         app.element("settings.language").tap()
         app.buttons["Английский"].tap()
         app.navigationBars.buttons.firstMatch.tap()
@@ -43,22 +43,54 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(rows(), before, "список движков сдвинулся")
     }
 
-    /// «Быстрый запуск»: переключатель ничего не двигает, команда добавляется.
-    func testQuickStart() {
+    /// Справка: каждая страница открывается, список после неё на том же месте.
+    func testGuidePagesOpenAndReturn() {
         let app = DemoApp.launch()
         app.element("home.settings").tap()
-        app.element("settings.quickStart").tap()
-        XCTAssertTrue(app.element("quickStart.add").appears(), "готовой команды нет в сборке")
+        app.element("settings.guide").tap()
+        for topic in DemoApp.guideTopics {
+            let row = app.reach("guide.\(topic)")
+            let layout = Layout(DemoApp.guideTopics.map { "guide.\($0)" }, in: app)
+            row.tap()
+            XCTAssertTrue(row.disappears(), "страница \(topic) не открылась")
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(row.appears())
+            layout.assertUnchanged("вернулись со страницы \(topic)")
+        }
+    }
+
+    /// «Кнопка действия»: переключатель ничего не двигает, команда добавляется.
+    func testActionButtonGuide() {
+        let app = DemoApp.launch()
+        app.element("home.settings").tap()
+        app.swipeUp()
+        app.element("settings.actionButton").tap()
+        XCTAssertTrue(app.element("guide.add").appears(), "готовой команды нет в сборке")
+        app.swipeUp()
         app.swipeUp()
         let toggle = app.switches["Заканчивать самой"]
         XCTAssertTrue(toggle.appears())
-        let layout = Layout(["quickStart.control", "quickStart.where"], in: app)
+        let layout = Layout(["guide.where", "guide.pause"], in: app)
         for state in ["включили", "выключили"] {
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
             layout.assertUnchanged("\(state) остановку по паузе")
         }
         app.swipeDown()
-        app.element("quickStart.add").tap()
+        app.swipeDown()
+        app.element("guide.add").tap()
         XCTAssertTrue(app.otherElements["ActivityListView"].appears(), "лист «Поделиться» не открылся")
+    }
+
+    /// Из справки в «Первые шаги» и обратно, а из них снова в справку.
+    func testGuideAndSetupLeadToEachOther() {
+        let app = DemoApp.launch()
+        app.element("home.settings").tap()
+        app.element("settings.guide").tap()
+        app.element("guide.keyboard").tap()
+        app.element("guide.setup").tap()
+        XCTAssertTrue(app.element("setup.try").appears(), "«Первые шаги» не открылись")
+        app.swipeUp()
+        app.element("setup.guide").tap()
+        XCTAssertTrue(app.element("guide.trouble").appears(), "справка из «Первых шагов» не открылась")
     }
 }

@@ -107,6 +107,21 @@ final class ScreenWalk: XCTestCase {
                    withVelocity: .slow, thenHoldForDuration: 0.2)
     }
 
+    func testGuide() {
+        app.element("home.settings").tap()
+        app.element("settings.guide").tap()
+        shot("справка")
+        for topic in DemoApp.guideTopics {
+            app.reach("guide.\(topic)").tap()
+            shot("справка-\(topic)")
+            if ["keyboard", "actionButton", "control", "trouble"].contains(topic) {
+                app.swipeUp()
+                shot("справка-\(topic)-низ")
+            }
+            back()
+        }
+    }
+
     func testSettings() {
         app.element("home.settings").tap()
         shot("настройки")
@@ -115,11 +130,6 @@ final class ScreenWalk: XCTestCase {
         back()
         app.element("settings.language").tap()
         shot("язык")
-        back()
-        app.element("settings.quickStart").tap()
-        shot("быстрый-запуск")
-        app.swipeUp()
-        shot("быстрый-запуск-низ")
         back()
         app.swipeUp()
         shot("настройки-низ")

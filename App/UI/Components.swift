@@ -152,8 +152,8 @@ struct StepRow<Actions: View>: View {
 /// Действия по порядку: цифра кораллом, текст рядом.
 struct NumberedSteps: View {
     let steps: [String]
-    var numberWidth: CGFloat = 14
     var spacing: CGFloat = DS.Spacing.s
+    var font: Font = .subheadline
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.s) {
@@ -163,12 +163,12 @@ struct NumberedSteps: View {
                         .fontWeight(.semibold)
                         .monospacedDigit()
                         .foregroundStyle(DS.accentText)
-                        .frame(minWidth: numberWidth)
+                        .frame(minWidth: 14)
                     Text(step).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
-        .font(.subheadline)
+        .font(font)
     }
 }

@@ -4,10 +4,14 @@ import XCTest
 /// настоящие записи и микрофон тесты не трогают.
 @MainActor
 enum DemoApp {
+    /// Страницы справки, как их зовут кнопки `guide.…`.
+    static let guideTopics = ["app", "keyboard", "actionButton", "control", "files", "dictionary", "trouble"]
+
     static func launch(data: String = "few", result: String? = nil, keyboard: String = "added",
-                       language: String = "ru", arguments: [String] = []) -> XCUIApplication {
+                       language: String = "ru", environment: [String: String] = [:],
+                       arguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchEnvironment = ["DOKA_DEMO_DATA": data, "DOKA_DEMO_KEYBOARD": keyboard]
+        app.launchEnvironment = environment.merging(["DOKA_DEMO_DATA": data, "DOKA_DEMO_KEYBOARD": keyboard]) { own, _ in own }
         if let result { app.launchEnvironment["DOKA_DEMO_RESULT"] = result }
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "ru" ? "ru_RU" : "en_US",
                                "-keepAlive", "NO"] + arguments
@@ -17,6 +21,13 @@ enum DemoApp {
 }
 
 extension XCUIApplication {
+    /// Элемент, докрутив до него экран: на маленьком телефоне и крупном шрифте
+    /// нижние строки начинаются за краем.
+    func reach(_ identifier: String) -> XCUIElement {
+        for _ in 0..<6 where !element(identifier).exists || !element(identifier).isHittable { swipeUp(velocity: .slow) }
+        return element(identifier)
+    }
+
     func element(_ identifier: String) -> XCUIElement {
         descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
@@ -26,6 +37,8 @@ extension XCUIElement {
     /// `waitForExistence` первый раз смотрит через секунду, даже если элемент
     /// уже на экране.
     func appears(within timeout: TimeInterval = 5) -> Bool { exists || waitForExistence(timeout: timeout) }
+
+    func disappears(within timeout: TimeInterval = 5) -> Bool { !exists || waitForNonExistence(timeout: timeout) }
 }
 
 /// Места элементов до и после нажатия. Весь экран читается одним снимком:
