@@ -1,0 +1,111 @@
+import Foundation
+
+/// Почтовый ящик между клавиатурой и приложением: папка в общей App Group.
+///
+/// Darwin-уведомления несут только факт «загляни в ящик», само содержимое
+/// лежит здесь. У каждой просьбы свой номер, и клавиатура берёт ответ только
+/// на свою последнюю просьбу. Буфер обмена в обмене не участвует: раньше
+/// клавиатура вставляла из него всё, что пользователь копировал.
+struct KeyboardMailbox {
+    enum Reply: Codable, Equatable {
+        case text(String)
+        case failure(String)
+    }
+
+    /// Просьба начать запись старше этого — от прошлой жизни: сигнал спящему
+    /// приложению система отдаёт при пробуждении.
+    static let requestLifetime: TimeInterval = 3
+    /// Ответ старше этого в чужую заметку не вставляем.
+    static let replyLifetime: TimeInterval = 300
+
+    private struct Request: Codable {
+        let id: UUID
+        let date: Date
+    }
+
+    private struct Envelope: Codable {
+        let id: UUID
+        let date: Date
+        let reply: Reply
+    }
+
+    private let requestURL: URL
+    private let replyURL: URL
+    private let now: () -> Date
+
+    init(folder: URL, now: @escaping () -> Date = Date.init) {
+        requestURL = folder.appendingPathComponent("keyboard-request.json")
+        replyURL = folder.appendingPathComponent("keyboard-reply.json")
+        self.now = now
+    }
+
+    /// Общий ящик. nil — сборка подписана без App Group.
+    static let shared: KeyboardMailbox? = {
+        guard let group = Bundle.main.object(forInfoDictionaryKey: "DOKAAppGroup") as? String,
+              let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+        else { return nil }
+        return KeyboardMailbox(folder: folder)
+    }()
+
+    // MARK: - Клавиатура
+
+    /// Новая просьба. Прошлый ответ, если его не забрали, стирается.
+    @discardableResult
+    func placeRequest() throws -> UUID {
+        remove(replyURL)
+        let request = Request(id: UUID(), date: now())
+        try write(request, to: requestURL)
+        return request.id
+    }
+
+    /// Клавиатура больше не ждёт: опоздавший ответ никуда не вставится.
+    func cancelRequest() {
+        remove(requestURL)
+        remove(replyURL)
+    }
+
+    /// Ответ на последнюю просьбу. Отдаётся один раз.
+    func takeReply() -> Reply? {
+        guard let envelope: Envelope = read(replyURL) else { return nil }
+        guard now().timeIntervalSince(envelope.date) <= Self.replyLifetime else {
+            remove(replyURL)
+            return nil
+        }
+        guard let request: Request = read(requestURL), request.id == envelope.id else { return nil }
+        cancelRequest()
+        return envelope.reply
+    }
+
+    // MARK: - Приложение
+
+    /// Номер просьбы, если клавиатура только что её положила.
+    func freshRequest() -> UUID? {
+        guard let request: Request = read(requestURL),
+              now().timeIntervalSince(request.date) <= Self.requestLifetime else { return nil }
+        return request.id
+    }
+
+    /// Номер последней просьбы, на которую клавиатура ещё ждёт ответа.
+    var pendingRequest: UUID? {
+        let request: Request? = read(requestURL)
+        return request?.id
+    }
+
+    func reply(to id: UUID, with reply: Reply) throws {
+        try write(Envelope(id: id, date: now(), reply: reply), to: replyURL)
+    }
+
+    // MARK: - Файлы
+
+    private func write(_ value: some Encodable, to url: URL) throws {
+        try JSONEncoder().encode(value).write(to: url, options: .atomic)
+    }
+
+    private func read<Value: Decodable>(_ url: URL) -> Value? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+    }
+
+    private func remove(_ url: URL) {
+        try? FileManager.default.removeItem(at: url)
+    }
+}

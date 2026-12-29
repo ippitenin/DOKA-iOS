@@ -29,8 +29,10 @@ struct DOKAApp: App {
             }
             .environmentObject(settings)
             .environmentObject(dictation)
+            .environmentObject(dictation.standby)
             .task {
                 await requestMicrophoneIfNeeded()
+                resumeStandbyIfWanted()
                 await dictation.prepareActiveEngine()
             }
             .onChange(of: settings.engineID) { _, _ in
@@ -50,12 +52,24 @@ struct DOKAApp: App {
             #endif
         }
         .onChange(of: scenePhase) { _, phase in
-            // Уход в фон без дежурства — отпускаем движки: на телефоне память
-            // отбирают жёстче, чем на Mac.
-            if phase == .background, !settings.keepAlive {
+            DebugLog.write("экран: \(phase), дежурство в настройках: \(settings.keepAlive)")
+            switch phase {
+            case .active:
+                resumeStandbyIfWanted()
+            case .background where !dictation.standby.isActive:
+                // Уход в фон без дежурства — отпускаем движки: на телефоне
+                // память отбирают жёстче, чем на Mac.
                 SpeechEngineFactory.releaseAll()
+            default:
+                break
             }
         }
+    }
+
+    /// Открыть приложение достаточно, чтобы дежурство началось заново.
+    private func resumeStandbyIfWanted() {
+        guard settings.keepAlive else { return }
+        dictation.standby.resume()
     }
 
     /// Внешнее управление: `doka://dictate` начинает или заканчивает диктовку,
@@ -77,6 +91,8 @@ struct DOKAApp: App {
                 NSLog("[DOKA.selftest] %@", result)
                 dictation.reportSelfTest(result)
             }
+        case "bench":
+            Task { dictation.reportSelfTest(await SelfTest.bench(engineID: settings.engineID)) }
         #endif
         default:
             break

@@ -34,6 +34,7 @@ final class SettingsStore: ObservableObject {
         static let engineID = "engineID"
         static let language = "language"
         static let replacements = "replacements"
+        static let systemDictionaryEnabled = "systemDictionaryEnabled"
         static let silenceRemoval = "silenceRemoval"
         static let soundsEnabled = "soundsEnabled"
         static let keepAlive = "keepAlive"
@@ -60,6 +61,19 @@ final class SettingsStore: ObservableObject {
         }
     }
 
+    /// Встроенный список общих замен: «фигма» → Figma.
+    @Published var systemDictionaryEnabled: Bool {
+        didSet { defaults.set(systemDictionaryEnabled, forKey: Keys.systemDictionaryEnabled) }
+    }
+
+    let systemReplacements = SystemDictionary.bundled().rules
+
+    /// Всё, что применяется к тексту: личные правила и системные под ними.
+    var activeReplacements: [ReplacementRule] {
+        SystemDictionary.active(user: replacements, system: systemReplacements,
+                                systemEnabled: systemDictionaryEnabled)
+    }
+
     @Published var silenceRemoval: Bool {
         didSet { defaults.set(silenceRemoval, forKey: Keys.silenceRemoval) }
     }
@@ -72,17 +86,19 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(saveHistory, forKey: Keys.saveHistory) }
     }
 
-    /// Режим дежурства: приложение держит аудиосессию и остаётся живым в фоне,
-    /// чтобы слышать просьбы клавиатуры. Без него диктовка работает только
-    /// внутри приложения — разбудить его из расширения нечем.
+    /// Желание дежурить для клавиатуры. Сам микрофон держит `StandbyController`.
+    /// Без дежурства диктовка работает только внутри приложения — разбудить
+    /// его из расширения нечем.
     @Published var keepAlive: Bool {
         didSet { defaults.set(keepAlive, forKey: Keys.keepAlive) }
     }
 
     private init() {
-        let raw = defaults.string(forKey: Keys.engineID) ?? SpeechEngineID.appleSpeech.rawValue
-        engineID = SpeechEngineID(rawValue: raw) ?? .appleSpeech
+        // tinyasr по умолчанию: единственный движок, который понимает русский
+        // сразу после установки, без сети, ключа и загрузок.
+        engineID = defaults.string(forKey: Keys.engineID).flatMap(SpeechEngineID.init) ?? .tinyASR
         language = defaults.string(forKey: Keys.language) ?? "auto"
+        systemDictionaryEnabled = defaults.object(forKey: Keys.systemDictionaryEnabled) as? Bool ?? true
         silenceRemoval = defaults.object(forKey: Keys.silenceRemoval) as? Bool ?? true
         soundsEnabled = defaults.object(forKey: Keys.soundsEnabled) as? Bool ?? true
         saveHistory = defaults.object(forKey: Keys.saveHistory) as? Bool ?? true
@@ -93,7 +109,27 @@ final class SettingsStore: ObservableObject {
         } else {
             replacements = []
         }
+        #if DEBUG
+        importReplacements()
+        #endif
     }
+
+    #if DEBUG
+    /// Перенос личных правил с Mac: файл `Documents/import-dictionary.json`
+    /// (содержимое настройки `replacements`) кладёт `devicectl`. Правила с
+    /// тем же шаблоном не дублируются, файл после переноса удаляется.
+    private func importReplacements() {
+        let url = URL.documentsDirectory.appendingPathComponent("import-dictionary.json")
+        guard let data = try? Data(contentsOf: url),
+              let rules = try? JSONDecoder().decode([ReplacementRule].self, from: data) else { return }
+        let known = Set(replacements.map { SystemDictionary.key($0.from) })
+        replacements += rules.filter { !known.contains(SystemDictionary.key($0.from)) }
+        // didSet внутри init не срабатывает.
+        defaults.set(try? JSONEncoder().encode(replacements), forKey: Keys.replacements)
+        try? FileManager.default.removeItem(at: url)
+        DebugLog.write("словарь перенесён, личных правил: \(replacements.count)")
+    }
+    #endif
 
     // MARK: - Сетевой сервис
 

@@ -1,0 +1,4 @@
+# Подпись пробной сборки. Скопировать в Signing.local и вписать своё.
+# Номер команды: Xcode → Settings → Accounts → команда, Team ID.
+DOKA_TRIAL_TEAM=XXXXXXXXXX
+DOKA_TRIAL_ID=com.example.doka.trial

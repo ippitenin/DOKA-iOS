@@ -7,8 +7,8 @@ import Foundation
 /// читается формат входа и стартует AVAudioEngine. Иначе `inputFormat.sampleRate`
 /// приходит нулевым и запись падает с «нет устройства ввода».
 ///
-/// Режим «дежурства» (`keepAlive`) держит сессию между диктовками: без него
-/// процесс приложения засыпает в фоне и перестаёт слышать просьбы клавиатуры,
+/// Дежурство (`StandbyController`) держит сессию и микрофон между диктовками:
+/// без этого процесс засыпает в фоне и перестаёт слышать просьбы клавиатуры,
 /// а разбудить его оттуда нечем — `openURL` из расширения на iOS 26 не работает
 /// (проверено спайком, см. spike/RESULTS.md).
 final class AudioSessionController {
@@ -18,12 +18,15 @@ final class AudioSessionController {
     var onInterrupted: (() -> Void)?
     /// Пропал маршрут: выдернули наушники, отвалился Bluetooth.
     var onRouteLost: (() -> Void)?
+    /// Прерывание закончилось: микрофон снова можно попросить.
+    var onInterruptionEnded: (() -> Void)?
     /// Аудиослужбы перезапустились — движок и сессия невалидны, всё пересоздавать.
     var onMediaServicesReset: (() -> Void)?
 
     private let session = AVAudioSession.sharedInstance()
     private var observing = false
-    private(set) var keepAlive = false
+    /// Сессией владеет дежурство: между диктовками её не отпускаем.
+    private var heldByStandby = false
 
     private init() {}
 
@@ -47,20 +50,29 @@ final class AudioSessionController {
         try session.setActive(true)
     }
 
-    /// Отпускает сессию, если не включён режим дежурства.
+    /// Сессия дежурства. В отличие от диктовки, она живёт часами, поэтому чужую
+    /// музыку не приглушает и не переводит наушники в телефонный режим: пишем
+    /// с микрофона телефона, звук остаётся в наушниках.
+    func activateForStandby() throws {
+        startObservingIfNeeded()
+        try session.setCategory(
+            .playAndRecord,
+            mode: .default,
+            options: [.mixWithOthers, .allowBluetoothA2DP, .defaultToSpeaker]
+        )
+        try session.setActive(true)
+        heldByStandby = true
+    }
+
+    /// Отпускает сессию, если её не держит дежурство.
     func deactivateIfPossible() {
-        guard !keepAlive else { return }
+        guard !heldByStandby else { return }
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    /// Режим дежурства: приложение остаётся живым в фоне и слышит клавиатуру.
-    func setKeepAlive(_ enabled: Bool) throws {
-        keepAlive = enabled
-        if enabled {
-            try activateForRecording()
-        } else {
-            try? session.setActive(false, options: .notifyOthersOnDeactivation)
-        }
+    func releaseStandby() {
+        heldByStandby = false
+        deactivateIfPossible()
     }
 
     private func startObservingIfNeeded() {
@@ -74,7 +86,7 @@ final class AudioSessionController {
                   let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
             // На .began система уже остановила движок. Для диктовки правильно
             // не «продолжать», а завершить запись тем, что успели записать.
-            if type == .began { self?.onInterrupted?() }
+            if type == .began { self?.onInterrupted?() } else { self?.onInterruptionEnded?() }
         }
 
         center.addObserver(forName: AVAudioSession.routeChangeNotification,

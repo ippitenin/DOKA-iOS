@@ -1,32 +1,19 @@
 import Foundation
-#if canImport(UIKit)
-import UIKit
-#endif
 
-/// Канал «клавиатура ↔ приложение» для бесплатного аккаунта разработчика.
-///
-/// App Group недоступен, поэтому сигналы идут Darwin-уведомлениями (они
-/// межпроцессные и entitlement не требуют), а текст — через общий буфер обмена.
-/// Спайк подтвердил: связка работает и системного запроса на вставку не вызывает.
-/// Ограничение оттуда же: разбудить приложение из клавиатуры нечем — `openURL`
-/// в расширении на iOS 26 не запускает процесс. Значит приложение должно уже
-/// висеть в фоне (режим дежурства с активной аудиосессией).
+/// Сигналы «клавиатура ↔ приложение» — Darwin-уведомления: межпроцессные и
+/// мгновенные, но без содержимого. Тексты и номера просьб лежат в
+/// `KeyboardMailbox`. Спящее приложение сигнал не разбудит, поэтому диктовка с
+/// клавиатуры работает, пока DOKA дежурит (`StandbyController`).
 enum KeyboardChannel {
 
     /// Клавиатура просит начать диктовку.
     static let requestName = "com.pitenin.doka.dictation.request"
     /// Клавиатура просит остановить запись и распознать.
     static let stopName = "com.pitenin.doka.dictation.stop"
-    /// Приложение сообщает: текст готов и лежит в буфере.
-    static let doneName = "com.pitenin.doka.dictation.done"
-    /// Приложение сообщает об ошибке.
-    static let failedName = "com.pitenin.doka.dictation.failed"
-
-    /// Сколько ждать содержимое буфера после сигнала: система отдаёт его
-    /// другому процессу не мгновенно. По спайку хватает первой же повторной
-    /// попытки (~120 мс), запас взят с большим коэффициентом.
-    static let pasteboardPollInterval: TimeInterval = 0.12
-    static let pasteboardPollAttempts = 12
+    /// Приложение подтверждает: запись пошла.
+    static let startedName = "com.pitenin.doka.dictation.started"
+    /// Приложение сообщает: в ящике ответ, текст или причина неудачи.
+    static let repliedName = "com.pitenin.doka.dictation.replied"
 
     private static var handlers: [String: () -> Void] = [:]
 

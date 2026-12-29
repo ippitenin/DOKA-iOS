@@ -1,11 +1,20 @@
+# Своя команда и идентификатор для пробной сборки
+Signing.local
 # Генерируется из project.yml
 DOKA.xcodeproj/
+DOKA-trial.xcodeproj/
 # Сборка
 .build/
 .build-device/
+.build-trial/
 # Отладочная утилита — бинарник собирается локально
 scripts/dokactl/dokactl
 # Спайк этапа 0: результаты в spike/RESULTS.md, сам проект одноразовый
 spike/.build/
 spike/DOKASpike.xcodeproj/
 .DS_Store
+# Библиотека tinyasr и модели: собирает scripts/tinyasr.sh
+Vendor/
+HISTORY-ARCHIVE/
+DOCS/
+.claude/

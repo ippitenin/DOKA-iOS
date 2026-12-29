@@ -30,7 +30,8 @@ final class DictationController: ObservableObject {
     /// у сетевого движка внутри чтение Keychain, на каждый кадр это дорого.
     @Published private(set) var readiness: EngineReadiness = .preparing
 
-    private let recorder = AudioRecorder()
+    private let recorder: AudioRecorder
+    let standby: StandbyController
     private let settings = SettingsStore.shared
     private let history = HistoryStore.shared
     private let stats = StatsStore.shared
@@ -43,22 +44,47 @@ final class DictationController: ObservableObject {
     private static let minDuration: TimeInterval = 0.4
 
     init() {
+        recorder = AudioRecorder()
+        standby = StandbyController(microphone: recorder)
+        DebugLog.write("— запуск —")
+        DebugLog.startHeartbeat()
         recorder.onLevel = { [weak self] level in
             self?.audioLevel = level
         }
         // Прерывание звонком, смена маршрута, перестройка движка — все три
         // ведут сюда: запись честно завершается тем, что успели записать.
         recorder.onConfigurationChange = { [weak self] in
-            guard let self, self.state.isRecording else { return }
-            self.finishRecording()
+            guard let self else { return }
+            if self.state.isRecording { self.finishRecording() }
+            self.standby.microphoneLost()
         }
-        // Просьбы от клавиатуры. Долетают, только пока приложение живо в фоне.
+        AudioSessionController.shared.onInterruptionEnded = { [weak self] in
+            self?.standby.microphoneReturned()
+        }
+        // Дежурство кончилось в фоне — модель в памяти больше не нужна.
+        standby.onEnd = {
+            if UIApplication.shared.applicationState == .background { SpeechEngineFactory.releaseAll() }
+        }
+        // Просьбы от клавиатуры. Долетают, только пока приложение не спит.
         KeyboardChannel.observe(KeyboardChannel.requestName) { [weak self] in
-            self?.startRecording(origin: .keyboard)
+            let request = KeyboardMailbox.shared?.freshRequest()
+            DebugLog.write("пришла просьба начать, свежая: \(request != nil)")
+            // Просроченная просьба дошла при пробуждении: клавиатура её уже
+            // не ждёт, а запись без спроса включаться не должна.
+            guard let request else { return }
+            self?.startRecording(origin: .keyboard(request: request))
         }
         KeyboardChannel.observe(KeyboardChannel.stopName) { [weak self] in
-            guard let self, self.state.isRecording else { return }
-            self.finishRecording()
+            guard let self else { return }
+            DebugLog.write("пришёл стоп, запись идёт: \(self.state.isRecording)")
+            switch self.state {
+            case .recording: self.finishRecording()
+            case .transcribing: break
+            case .idle, .error:
+                // Записи нет, а клавиатура ждёт текста.
+                TextDelivery.reportFailure(L("error.recordingStartFailed"),
+                                           origin: .keyboard(request: KeyboardMailbox.shared?.pendingRequest))
+            }
         }
         #if DEBUG
         // Отладочный канал: прогон движка на синтезированной речи.
@@ -70,6 +96,17 @@ final class DictationController: ObservableObject {
                 NSLog("[DOKA.selftest] %@", result)
                 self.reportSelfTest(result)
             }
+        }
+        // Та же диктовка, что просит клавиатура, но без ящика: для проверки
+        // из скрипта и с Mac.
+        KeyboardChannel.observe("com.pitenin.doka.debug.dictate") { [weak self] in
+            DebugLog.write("пришла отладочная просьба начать")
+            self?.startRecording(origin: .keyboard(request: nil))
+        }
+        // Замер на записях из Documents/bench.
+        KeyboardChannel.observe("com.pitenin.doka.debug.bench") { [weak self] in
+            guard let self else { return }
+            Task { self.reportSelfTest(await SelfTest.bench(engineID: self.settings.engineID)) }
         }
         #endif
     }
@@ -134,27 +171,32 @@ final class DictationController: ObservableObject {
         switch state {
         case .recording:
             recorder.cancelAndDelete()
-            SoundPlayer.play(.cancel)
-            transition(to: .idle)
         case .transcribing:
             transcriptionTask?.cancel()
             transcriptionTask = nil
-            SoundPlayer.play(.cancel)
-            transition(to: .idle)
         case .idle, .error:
-            break
+            return
         }
+        TextDelivery.reportFailure(L("error.cancelled"), origin: origin)
+        SoundPlayer.play(.cancel)
+        transition(to: .idle)
     }
 
     // MARK: - Цикл записи
 
     private func startRecording(origin: DictationOrigin) {
+        switch state {
+        case .idle, .error: break
+        case .recording, .transcribing:
+            TextDelivery.reportFailure(L("error.busy"), origin: origin)
+            return
+        }
         self.origin = origin
 
         let engine = SpeechEngineFactory.engine(for: settings.engineID)
         readiness = engine.readiness
         guard engine.readiness.isReady else {
-            showError(EngineError.notReady(engine.readiness).localizedDescription)
+            fail(EngineError.notReady(engine.readiness).localizedDescription, origin: origin)
             // Не готов — но, возможно, просто ещё не подготовлен: пробуем молча.
             Task { await prepareActiveEngine() }
             return
@@ -162,10 +204,14 @@ final class DictationController: ObservableObject {
 
         do {
             _ = try recorder.start()
+            DebugLog.write("запись пошла")
         } catch {
-            showError(error.localizedDescription)
+            DebugLog.write("запись не стартовала: \(error as NSError)")
+            fail(error.localizedDescription, origin: origin)
             return
         }
+        TextDelivery.confirmStart(origin: origin)
+        standby.extend()
         SoundPlayer.play(.recordStart)
         transition(to: .recording(startedAt: Date()))
     }
@@ -173,13 +219,14 @@ final class DictationController: ObservableObject {
     private func finishRecording() {
         guard state.isRecording else { return }
         guard let result = recorder.stop() else {
-            showError(L("error.saveRecordingFailed"))
+            fail(L("error.saveRecordingFailed"), origin: origin)
             return
         }
         SoundPlayer.play(.recordStop)
 
         guard result.duration >= Self.minDuration else {
             try? FileManager.default.removeItem(at: result.url)
+            TextDelivery.reportFailure(L("error.tooShort"), origin: origin)
             transition(to: .idle)
             return
         }
@@ -208,7 +255,7 @@ final class DictationController: ObservableObject {
         // Копия без тишины — только для распознавания: история и статистика
         // работают с оригиналом. Обрезка — CPU-работа вне главного потока.
         var uploadURL = url
-        if settings.silenceRemoval {
+        if settings.silenceRemoval, engine.wantsSilenceRemoval {
             let trimmed = await Task.detached(priority: .userInitiated) {
                 SilenceRemover.process(url)
             }.value
@@ -228,7 +275,7 @@ final class DictationController: ObservableObject {
             let transcriptionTime = Date().timeIntervalSince(started)
             guard generation == gen else { return }   // отменено пользователем
 
-            let text = ReplacementEngine.apply(output.text, rules: settings.replacements)
+            let text = ReplacementEngine.apply(output.text, rules: settings.activeReplacements)
             let recordID = UUID()
             if settings.saveHistory {
                 history.add(id: recordID, text: text, duration: duration,
@@ -240,13 +287,16 @@ final class DictationController: ObservableObject {
             }
             lastText = text
             TextDelivery.deliver(text, origin: origin)
+            standby.extend()
+            DebugLog.write("текст отдан, знаков: \(text.count), просила клавиатура: \(origin != .inApp)")
             transition(to: .idle)
         } catch is CancellationError {
             return
         } catch {
             guard generation == gen else { return }
-            TextDelivery.reportFailure(origin: origin)
-            showError(error.localizedDescription)
+            DebugLog.write("распознавание не вышло: \(error as NSError), "
+                + String(format: "запись %.1f с, речи %.1f с", duration, speechDuration))
+            fail(error.localizedDescription, origin: origin)
         }
     }
 
@@ -259,10 +309,16 @@ final class DictationController: ObservableObject {
         state = newState
         audioLevel = 0
         if case .idle = newState {
-            // В режиме дежурства сессию держим: иначе процесс уснёт в фоне
-            // и перестанет слышать клавиатуру.
+            // Сессию дежурства этот вызов не трогает.
             AudioSessionController.shared.deactivateIfPossible()
         }
+    }
+
+    /// Неудача: ошибку видно на экране, а клавиатура, если просила она, узнаёт
+    /// причину и перестаёт ждать.
+    private func fail(_ message: String, origin: DictationOrigin) {
+        TextDelivery.reportFailure(message, origin: origin)
+        showError(message)
     }
 
     private func showError(_ message: String) {

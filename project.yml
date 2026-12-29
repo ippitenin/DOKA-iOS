@@ -13,10 +13,13 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
     # На устройство подписываем командой компании, профили Xcode ведёт сам.
-    # Симулятору подпись не нужна вовсе.
+    # Симулятору хватает локальной подписи: без неё нет прав, а с ними и App Group.
     DEVELOPMENT_TEAM: N33W3GP3Z9
     CODE_SIGN_STYLE: Automatic
-    "CODE_SIGNING_ALLOWED[sdk=iphonesimulator*]": "NO"
+    "CODE_SIGN_IDENTITY[sdk=iphonesimulator*]": "-"
+    # Общая папка приложения и клавиатуры (KeyboardMailbox).
+    DOKA_APP_GROUP: group.com.pitenin.doka
+    CODE_SIGN_ENTITLEMENTS: Shared/AppGroup.entitlements
 
 packages:
   # Та же линия, что в macOS-версии: 1.x ломает сборку двумя executable-продуктами.
@@ -32,9 +35,15 @@ targets:
     sources:
       - App
       - Shared
+      # Модели tinyasr лежат внутри приложения: распознавание работает сразу
+      # после установки. Папку Vendor/ собирает scripts/tinyasr.sh.
+      - path: Vendor/models
+        buildPhase: resources
     dependencies:
       - target: DOKAKeyboard
         embed: true
+      - framework: Vendor/tinyasr.xcframework
+        embed: false
       - package: WhisperKit
         product: WhisperKit
     settings:
@@ -61,5 +70,10 @@ targets:
     type: bundle.unit-test
     platform: iOS
     sources: [Tests]
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ""
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.doka.tests
     dependencies:
       - target: DOKA

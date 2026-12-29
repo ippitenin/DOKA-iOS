@@ -416,6 +416,9 @@
 "perf.empty" = "Пока нет анализируемых записей.";
 
 /* iOS: движки распознавания */
+"engine.tinyasr" = "tinyasr (на устройстве)";
+"engine.tinyasr.note" = "Русский, английский, украинский. Работает без сети.";
+"error.tinyasrLanguage" = "tinyasr понимает русский, английский и украинский. Для другого языка выберите другой движок.";
 "engine.nexara" = "Nexara (сеть)";
 "engine.apple" = "Apple (на устройстве)";
 "engine.whisper" = "Whisper (на устройстве)";
@@ -427,7 +430,12 @@
 "dictation.transcribing" = "Распознаю…";
 "dictation.copied" = "Текст в буфере обмена";
 "dictation.keepAlive" = "Дежурство для клавиатуры";
-"dictation.keepAliveHelp" = "Держит приложение живым в фоне, чтобы клавиатура DOKA могла запускать диктовку. Расходует батарею.";
+"dictation.keepAliveHelp" = "Пока дежурство включено, микрофон активен и вверху экрана горит оранжевая точка. Звук между диктовками не сохраняется. Через час без диктовок дежурство выключится, чтобы вернуть его, откройте DOKA.";
+"dictation.standbyUntil" = "Дежурит до %@";
+"dictation.standbyFailed" = "Микрофон недоступен, дежурство не включилось";
+"error.busy" = "DOKA занята другой диктовкой";
+"error.tooShort" = "Слишком короткая запись";
+"error.cancelled" = "Диктовка отменена";
 "settings.engine" = "Движок распознавания";
 "settings.language" = "Язык распознавания";
 "settings.apiKey" = "Ключ Nexara";
@@ -455,7 +463,10 @@
 "dictionary.add" = "Добавить";
 "dictionary.rules" = "Правила";
 "dictionary.emptyTo" = "(удалять)";
-"dictionary.help" = "Замены применяются к готовому тексту без учёта регистра. Длинные шаблоны срабатывают раньше коротких.";
+"dictionary.help" = "Замены применяются к готовому тексту без учёта регистра, по целым словам. Длинные шаблоны срабатывают раньше коротких.";
+"systemDictionary.title" = "Системный словарь";
+"systemDictionary.help" = "Общие названия сервисов и брендов: «в телеграме» → «в Telegram», «чат гпт» → «ChatGPT». Падежи ловятся сами. Ваши правила главнее.";
+"systemDictionary.summary" = "Правил: %ld";
 "dashboard.words" = "Слов надиктовано";
 "dashboard.sessions" = "Сессий";
 "dashboard.duration" = "Общее время";

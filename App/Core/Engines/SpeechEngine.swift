@@ -1,9 +1,11 @@
 import Foundation
 
-/// Движок распознавания. Три реализации живут за одним интерфейсом,
+/// Движок распознавания. Реализации живут за одним интерфейсом,
 /// поэтому ветвление «какой движок» существует ровно в одном месте —
 /// в фабрике, а не расползается по контроллерам.
+/// Порядок кейсов — порядок в настройках и очередь запасных движков.
 enum SpeechEngineID: String, CaseIterable, Identifiable {
+    case tinyASR       // модель внутри приложения, работает сразу и в фоне
     case nexara        // сетевой сервис
     case appleSpeech   // системный on-device, iOS 26+
     case whisperKit    // локальная модель Whisper
@@ -12,6 +14,7 @@ enum SpeechEngineID: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
+        case .tinyASR: return L("engine.tinyasr")
         case .nexara: return L("engine.nexara")
         case .appleSpeech: return L("engine.apple")
         case .whisperKit: return L("engine.whisper")
@@ -64,6 +67,9 @@ enum EngineError: LocalizedError {
 protocol SpeechEngine: AnyObject {
     var id: SpeechEngineID { get }
     var readiness: EngineReadiness { get }
+    /// Резать ли тишину перед распознаванием. Движку со своим детектором речи
+    /// нужна запись целиком.
+    var wantsSilenceRemoval: Bool { get }
 
     /// Идемпотентная дорогая подготовка: скачать ассеты, загрузить и прогреть модель.
     func prepare() async throws
@@ -75,6 +81,10 @@ protocol SpeechEngine: AnyObject {
     func release()
 }
 
+extension SpeechEngine {
+    var wantsSilenceRemoval: Bool { true }
+}
+
 /// Выбор реализации по идентификатору. Единственная точка ветвления.
 @MainActor
 enum SpeechEngineFactory {
@@ -84,6 +94,8 @@ enum SpeechEngineFactory {
         if let existing = cache[id] { return existing }
         let engine: any SpeechEngine
         switch id {
+        case .tinyASR:
+            engine = TinyASREngine()
         case .nexara:
             engine = NexaraEngine()
         case .appleSpeech:

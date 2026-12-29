@@ -416,6 +416,9 @@
 "perf.empty" = "No analyzable records yet.";
 
 /* iOS: движки распознавания */
+"engine.tinyasr" = "tinyasr (on device)";
+"engine.tinyasr.note" = "Russian, English, Ukrainian. Works offline.";
+"error.tinyasrLanguage" = "tinyasr understands Russian, English and Ukrainian. Choose another engine for other languages.";
 "engine.nexara" = "Nexara (cloud)";
 "engine.apple" = "Apple (on-device)";
 "engine.whisper" = "Whisper (on-device)";
@@ -427,7 +430,12 @@
 "dictation.transcribing" = "Transcribing…";
 "dictation.copied" = "Text copied to clipboard";
 "dictation.keepAlive" = "Standby for keyboard";
-"dictation.keepAliveHelp" = "Keeps the app alive in the background so the DOKA keyboard can start dictation. Uses battery.";
+"dictation.keepAliveHelp" = "While standby is on, the microphone is active and an orange dot shows at the top of the screen. Audio between dictations is not saved. Standby turns off after an hour without dictation; open DOKA to turn it back on.";
+"dictation.standbyUntil" = "On standby until %@";
+"dictation.standbyFailed" = "Microphone unavailable, standby is off";
+"error.busy" = "DOKA is busy with another dictation";
+"error.tooShort" = "Recording is too short";
+"error.cancelled" = "Dictation cancelled";
 "settings.engine" = "Speech engine";
 "settings.language" = "Recognition language";
 "settings.apiKey" = "Nexara key";
@@ -455,7 +463,10 @@
 "dictionary.add" = "Add";
 "dictionary.rules" = "Rules";
 "dictionary.emptyTo" = "(delete)";
-"dictionary.help" = "Replacements apply to the finished text, case-insensitively. Longer patterns win over shorter ones.";
+"dictionary.help" = "Replacements apply to the finished text, ignoring case, to whole words only. Longer patterns go before shorter ones.";
+"systemDictionary.title" = "System dictionary";
+"systemDictionary.help" = "Common names of services and brands: “в телеграме” → “в Telegram”, “чат гпт” → “ChatGPT”. Russian case endings are handled. Your own rules take priority.";
+"systemDictionary.summary" = "Rules: %ld";
 "dashboard.words" = "Words dictated";
 "dashboard.sessions" = "Sessions";
 "dashboard.duration" = "Total time";
