@@ -50,10 +50,11 @@ with open(path, "wb") as file:
 PY
   shortcuts sign --mode anyone --input "$RAW/$1.shortcut" --output "$OUT/$1.shortcut"
 }
-# По очереди: четыре подписи разом Apple не отдаёт.
+# ЛОВУШКА: только по одной. Подписи, запущенные разом, портят файлы друг друга,
+# и на iPhone команда не открывается.
 make "Диктовка DOKA" "Диктовать"
 make "DOKA Dictation" "Dictate"
 chmod 644 "$OUT"/*.shortcut
 # Xcode копирует папку целиком и подмену файла внутри не замечает.
 touch Shortcuts
-ls -l "$OUT"
+./scripts/check-shortcut.py
