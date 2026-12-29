@@ -291,7 +291,7 @@
 "about.license.note" = "DOKA is free and its code is open. You can study, change and share it under GPL-3.0.";
 /* Файлы и библиотека */
 "library.title" = "Library";
-"library.empty" = "Transcripts of your audio and video will appear here.";
+"library.empty" = "Your transcripts will appear here.";
 "library.record" = "Transcript";
 "library.open" = "Open";
 "library.more" = "More";
