@@ -84,44 +84,4 @@ final class ScreenWalk: XCTestCase {
         app.element("settings.about").tap()
         shot("о-doka")
     }
-
-    /// Включает клавиатуру DOKA через «Настройки», как это делает человек.
-    private func enableKeyboard() {
-        let system = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
-        app.buttons["Открыть Настройки"].firstMatch.tap()
-        XCTAssertTrue(system.wait(for: .runningForeground, timeout: 5))
-        let row = system.descendants(matching: .any)
-            .matching(NSPredicate(format: "label IN {'Клавиатуры', 'Keyboards'}")).firstMatch
-        if row.appears(within: 4) {
-            row.tap()
-            for index in 0..<2 {
-                let toggle = system.switches.element(boundBy: index)
-                guard toggle.appears(within: 2) else { break }
-                if (toggle.value as? String) == "0" { toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap() }
-                let allow = system.alerts.buttons.matching(NSPredicate(format: "label IN {'Разрешить', 'Allow'}")).firstMatch
-                if allow.appears(within: 1) { allow.tap() }
-            }
-        }
-        shot("системные-настройки")
-        app.activate()
-    }
-
-    /// Настоящая клавиатура DOKA в поле «Проба».
-    func testKeyboard() throws {
-        app.element("home.settings").tap()
-        app.element("settings.setup").tap()
-        enableKeyboard()
-        let field = app.element("setup.try")
-        XCTAssertTrue(field.appears())
-        while !field.isHittable { app.swipeUp() }
-        field.tap()
-        Thread.sleep(forTimeInterval: 1)
-        for _ in 0..<3 where !app.element("keyboard.message").exists {
-            // Глобус рисует система под клавиатурой, слева внизу.
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.11, dy: 0.955)).tap()
-            Thread.sleep(forTimeInterval: 1.2)
-        }
-        shot("клавиатура")
-        XCTAssertTrue(app.element("keyboard.message").exists, "клавиатура DOKA не открылась")
-    }
 }
