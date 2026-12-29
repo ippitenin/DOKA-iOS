@@ -1,22 +1,22 @@
-# Пробная сборка на свой телефон, пока его нет в команде компании.
-# Подпись личной командой живёт 7 дней, потом ставим заново:
+# Пробная сборка на свой телефон своей командой, хоть бы и бесплатной:
 #   ./scripts/device.sh trial
-# Идентификатор свой: личная команда заняла бы com.pitenin.doka навсегда,
-# и команда компании не смогла бы его зарегистрировать.
+# Команда и идентификатор берутся из файла Signing.local (образец рядом,
+# Signing.local.example), в git он не попадает. Идентификатор нужен свой: чужая
+# команда занять com.pitenin.doka не может, а личная заняла бы его навсегда.
 name: DOKA-trial
 include: [project.yml]
 
 settings:
   base:
     DEVELOPMENT_TEAM: ${DOKA_TRIAL_TEAM}
-    DOKA_APP_GROUP: group.com.pitenin.doka.trial
+    DOKA_APP_GROUP: group.${DOKA_TRIAL_ID}
 
 targets:
   DOKA:
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.doka.trial
+        PRODUCT_BUNDLE_IDENTIFIER: ${DOKA_TRIAL_ID}
   DOKAKeyboard:
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.doka.trial.keyboard
+        PRODUCT_BUNDLE_IDENTIFIER: ${DOKA_TRIAL_ID}.keyboard

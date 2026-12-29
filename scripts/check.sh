@@ -1,0 +1,52 @@
+#!/bin/bash
+# Проверки перед pull request, те же выполняет GitHub: сборка без
+# предупреждений в своём коде, все тесты, синтаксис строк и plist.
+#
+#   scripts/check.sh           на готовой сборке: быстро, но предупреждения
+#                              видны только в пересобранных файлах
+#   scripts/check.sh --clean   с нуля, как на GitHub
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+SIM="${DOKA_SIM:-iPhone 17}"
+DERIVED="${DOKA_DERIVED:-.build}"
+LOG="$DERIVED/check.log"
+RESULT="$DERIVED/check.xcresult"
+[ "${1:-}" = "--clean" ] && rm -rf "$DERIVED/Build"
+mkdir -p "$DERIVED"
+rm -rf "$RESULT"
+
+echo "1. Строки и plist"
+plutil -lint -s App/Resources/*.lproj/Localizable.strings Keyboard/Resources/*.lproj/Localizable.strings \
+  App/Info.plist Keyboard/Info.plist Shared/AppGroup.entitlements
+
+echo "2. Сборка"
+./scripts/tinyasr.sh
+xcodegen generate >/dev/null
+run() {
+  xcodebuild -project DOKA.xcodeproj -scheme DOKA -sdk iphonesimulator \
+    -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath "$DERIVED" "$@"
+}
+if ! run build-for-testing > "$LOG" 2>&1; then
+  grep -E "error:" "$LOG" | grep -v 'builtin-' | sort -u | head -40
+  echo "Сборка не прошла, полный журнал: $LOG"
+  exit 1
+fi
+
+# Только свой код: на чужие пакеты предупреждения не наши.
+if grep "warning:" "$LOG" | grep -E "$PWD/(App|Keyboard|Shared|Tests)/" | sort -u | grep .; then
+  echo "Предупреждения в своём коде, их быть не должно"
+  exit 1
+fi
+
+echo "3. Тесты"
+status=0
+run test-without-building -resultBundlePath "$RESULT" > "$LOG" 2>&1 || status=$?
+xcrun xcresulttool get test-results summary --path "$RESULT" | python3 -c '
+import json, sys
+s = json.load(sys.stdin)
+print("всего %(totalTestCount)d, прошло %(passedTests)d, упало %(failedTests)d, пропущено %(skippedTests)d" % s)
+for f in s.get("testFailures", []):
+    print("  ✗", f["testName"], "—", f["failureText"][:300])
+'
+exit $status

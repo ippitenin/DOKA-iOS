@@ -1,0 +1,68 @@
+name: Build
+
+# Всё, что не требует живого iPhone: сборка без предупреждений в своём коде,
+# тесты в симуляторе, синтаксис строк и plist. Сами проверки лежат в
+# scripts/check.sh, их же запускают локально перед pull request.
+# Микрофон, клавиатура, работа в фоне и подпись остаются на ручной проверке:
+# симулятор приложение не усыпляет, а сертификатов на сервере нет.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Сборка и проверки
+    runs-on: macos-26   # Xcode 26: приложению нужен SDK iOS 26. Rust и симулятор iPhone 17 там уже есть.
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Инструменты
+        run: |
+          xcodebuild -version
+          rustc --version
+          command -v xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
+
+      - name: Кеш tinyasr
+        # Библиотека и модели зависят только от закреплённых версий в скрипте.
+        id: vendor
+        uses: actions/cache@v4
+        with:
+          path: Vendor
+          key: vendor-${{ runner.os }}-${{ hashFiles('scripts/tinyasr.sh') }}
+
+      - name: Сборка tinyasr
+        if: steps.vendor.outputs.cache-hit != 'true'
+        run: |
+          rustup target add aarch64-apple-ios aarch64-apple-ios-sim aarch64-apple-darwin
+          ./scripts/tinyasr.sh
+
+      - name: Кеш пакетов Swift
+        uses: actions/cache@v4
+        with:
+          path: .build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+
+      - name: Проверки
+        run: ./scripts/check.sh
+
+      - name: Журнал сборки
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-log
+          path: |
+            .build/check.log
+            .build/check.xcresult
+          include-hidden-files: true
+          if-no-files-found: ignore

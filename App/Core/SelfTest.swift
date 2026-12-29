@@ -71,39 +71,74 @@ enum SelfTest {
         return status == KERN_SUCCESS ? Int(info.phys_footprint / 1_048_576) : -1
     }
 
+    private enum SynthesisError: LocalizedError {
+        case noVoice, timedOut
+
+        var errorDescription: String? {
+            switch self {
+            case .noVoice: return "нет русского голоса"
+            case .timedOut: return "синтез речи не ответил"
+            }
+        }
+    }
+
     /// Пишет синтезированную речь в файл. `write` отдаёт буферы порциями,
-    /// поэтому файл создаём по формату первого буфера.
+    /// поэтому файл создаём по формату первого буфера. Там, где голоса нет
+    /// (серверы сборки), синтезатор может не ответить вовсе, поэтому ждём не
+    /// дольше двадцати секунд.
+    @MainActor
     private static func synthesize(_ text: String) async throws -> URL {
-        let synthesizer = AVSpeechSynthesizer()
+        guard let voice = AVSpeechSynthesisVoice(language: "ru-RU") else { throw SynthesisError.noVoice }
         let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "ru-RU")
+        utterance.voice = voice
         utterance.rate = 0.45
 
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("doka-selftest-\(UUID().uuidString).caf")
+        let recording = Recording(url: url)
+        let synthesizer = AVSpeechSynthesizer()
 
         return try await withCheckedThrowingContinuation { continuation in
-            var file: AVAudioFile?
-            var finished = false
-            synthesizer.write(utterance) { buffer in
-                guard let pcm = buffer as? AVAudioPCMBuffer else { return }
-                if pcm.frameLength == 0 {
-                    guard !finished else { return }
-                    finished = true
-                    continuation.resume(returning: url)
-                    return
-                }
-                do {
-                    if file == nil {
-                        file = try AVAudioFile(forWriting: url, settings: pcm.format.settings)
-                    }
-                    try file?.write(from: pcm)
-                } catch {
-                    guard !finished else { return }
-                    finished = true
-                    continuation.resume(throwing: error)
-                }
+            recording.continuation = continuation
+            synthesizer.write(utterance) { recording.accept($0) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 20) {
+                recording.finish(.failure(SynthesisError.timedOut))
+                // Держим синтезатор живым до конца ожидания.
+                _ = synthesizer
             }
+        }
+    }
+
+    /// Буферы приходят на чужом потоке, ожидание кончается на главном:
+    /// продолжить ожидающую задачу можно ровно один раз.
+    private final class Recording: @unchecked Sendable {
+        var continuation: CheckedContinuation<URL, Error>?
+        private let url: URL
+        private let lock = NSLock()
+        private var file: AVAudioFile?
+
+        init(url: URL) {
+            self.url = url
+        }
+
+        func accept(_ buffer: AVAudioBuffer) {
+            guard let pcm = buffer as? AVAudioPCMBuffer else { return }
+            guard pcm.frameLength > 0 else { return finish(.success(url)) }
+            do {
+                if file == nil { file = try AVAudioFile(forWriting: url, settings: pcm.format.settings) }
+                try file?.write(from: pcm)
+            } catch {
+                finish(.failure(error))
+            }
+        }
+
+        func finish(_ result: Result<URL, Error>) {
+            lock.lock()
+            let waiting = continuation
+            continuation = nil
+            lock.unlock()
+            if case .success = result { file = nil }
+            waiting?.resume(with: result)
         }
     }
 }

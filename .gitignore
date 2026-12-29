@@ -1,3 +1,5 @@
+# Своя команда и идентификатор для пробной сборки
+Signing.local
 # Генерируется из project.yml
 DOKA.xcodeproj/
 DOKA-trial.xcodeproj/
@@ -13,3 +15,6 @@ spike/DOKASpike.xcodeproj/
 .DS_Store
 # Библиотека tinyasr и модели: собирает scripts/tinyasr.sh
 Vendor/
+HISTORY-ARCHIVE/
+DOCS/
+.claude/
