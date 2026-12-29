@@ -58,6 +58,7 @@ final class DictationController: ObservableObject {
         DebugLog.startHeartbeat()
         recorder.onLevel = { [weak self] level in
             self?.audioLevel = level
+            KeyboardLevel.shared?.value = level
         }
         // Прерывание звонком, смена маршрута, перестройка движка — все три
         // ведут сюда: запись честно завершается тем, что успели записать.
@@ -69,6 +70,9 @@ final class DictationController: ObservableObject {
         AudioSessionController.shared.onInterruptionEnded = { [weak self] in
             self?.standby.microphoneReturned()
         }
+        // Процесс только запустился, прежний срок уже неправда.
+        KeyboardShared.shared?.standbyUntil = nil
+        standby.onChange = { KeyboardShared.shared?.standbyUntil = $0 }
         // Дежурство кончилось в фоне — модель в памяти больше не нужна.
         standby.onEnd = {
             if UIApplication.shared.applicationState == .background { SpeechEngineFactory.releaseAll() }
@@ -93,6 +97,11 @@ final class DictationController: ObservableObject {
                 TextDelivery.reportFailure(L("error.recordingStartFailed"),
                                            origin: .keyboard(request: KeyboardMailbox.shared?.pendingRequest))
             }
+        }
+        KeyboardChannel.observe(KeyboardChannel.cancelName) { [weak self] in
+            guard let self, self.origin != .inApp else { return }
+            DebugLog.write("клавиатура отменила диктовку")
+            self.cancel()
         }
         #if DEBUG
         // Готовый результат на экране диктовки, для scripts/screenshots.sh.
@@ -365,6 +374,7 @@ final class DictationController: ObservableObject {
                 stats.record(text: text, duration: duration, speechDuration: speechDuration)
             }
             lastText = text
+            if settings.saveHistory { KeyboardShared.shared?.lastText = text }
             TextDelivery.deliver(text, origin: origin)
             if origin == .inApp {
                 copies += 1
@@ -397,6 +407,7 @@ final class DictationController: ObservableObject {
         errorDismissTask = nil
         state = newState
         audioLevel = 0
+        KeyboardLevel.shared?.value = 0
         if case .idle = newState {
             // Сессию дежурства этот вызов не трогает.
             AudioSessionController.shared.deactivateIfPossible()

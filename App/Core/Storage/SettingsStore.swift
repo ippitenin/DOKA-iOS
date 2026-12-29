@@ -41,6 +41,7 @@ final class SettingsStore: ObservableObject {
         static let systemReplacements = "systemReplacements"
         static let systemDictionaryVersion = "systemDictionaryVersion"
         static let systemDictionaryRemoved = "systemDictionaryRemoved"
+        static let smartSpacing = "smartSpacing"
         static let saveAudio = "saveAudio"
         static let audioRetention = "audioRetention"
         static let typingSpeedWPM = "typingSpeedWPM"
@@ -113,6 +114,15 @@ final class SettingsStore: ObservableObject {
         didSet {
             defaults.set(hapticsEnabled, forKey: Keys.hapticsEnabled)
             Haptics.isEnabled = hapticsEnabled
+            KeyboardShared.shared?.haptics = hapticsEnabled
+        }
+    }
+
+    /// Пробел между двумя диктовками подряд, ставит его клавиатура.
+    @Published var smartSpacing: Bool {
+        didSet {
+            defaults.set(smartSpacing, forKey: Keys.smartSpacing)
+            KeyboardShared.shared?.smartSpacing = smartSpacing
         }
     }
 
@@ -149,6 +159,7 @@ final class SettingsStore: ObservableObject {
         systemDictionaryEnabled = defaults.object(forKey: Keys.systemDictionaryEnabled) as? Bool ?? true
         silenceRemoval = defaults.object(forKey: Keys.silenceRemoval) as? Bool ?? true
         soundsEnabled = defaults.object(forKey: Keys.soundsEnabled) as? Bool ?? true
+        smartSpacing = defaults.object(forKey: Keys.smartSpacing) as? Bool ?? true
         saveAudio = defaults.bool(forKey: Keys.saveAudio)
         audioRetention = defaults.string(forKey: Keys.audioRetention).flatMap(AudioRetention.init) ?? .forever
         typingSpeedWPM = defaults.double(forKey: Keys.typingSpeedWPM)
@@ -173,6 +184,8 @@ final class SettingsStore: ObservableObject {
             replacements = []
         }
         Haptics.isEnabled = hapticsEnabled
+        KeyboardShared.shared?.haptics = hapticsEnabled
+        KeyboardShared.shared?.smartSpacing = smartSpacing
         // didSet внутри init не срабатывает.
         save(systemReplacements, forKey: Keys.systemReplacements)
         defaults.set(bundled.version, forKey: Keys.systemDictionaryVersion)

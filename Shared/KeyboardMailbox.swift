@@ -41,13 +41,11 @@ struct KeyboardMailbox {
         self.now = now
     }
 
-    /// Общий ящик. nil — сборка подписана без App Group.
-    static let shared: KeyboardMailbox? = {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "DOKAAppGroup") as? String,
-              let folder = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-        else { return nil }
-        return KeyboardMailbox(folder: folder)
-    }()
+    /// Имя App Group этой сборки, у пробной оно своё.
+    static let group = Bundle.main.object(forInfoDictionaryKey: "DOKAAppGroup") as? String
+    /// Общая папка. nil: сборка подписана без App Group.
+    static let sharedFolder = group.flatMap(FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:))
+    static let shared = sharedFolder.map { KeyboardMailbox(folder: $0) }
 
     // MARK: - Клавиатура
 

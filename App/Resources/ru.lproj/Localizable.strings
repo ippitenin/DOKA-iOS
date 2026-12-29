@@ -117,7 +117,6 @@
 "common.help" = "Пояснение";
 "common.openSettings" = "Открыть Настройки";
 "dictation.start" = "Диктовать";
-"dictation.start.hint" = "Начать запись";
 "dictation.stop" = "Готово";
 "dictation.speak" = "Говорите";
 "home.ready.title" = "DOKA готова к диктовке";
@@ -340,3 +339,5 @@
 "transcribe.format.vtt" = "Субтитры VTT";
 "files.place.device.short" = "Офлайн. Спикеров не различает";
 "files.place.nexara.short" = "По сети. Различает спикеров";
+"settings.smartSpacing" = "Пробел между диктовками";
+"settings.smartSpacing.help" = "Если надиктовать две фразы подряд в одно поле, между ними встанет пробел, и слова не слипнутся.";

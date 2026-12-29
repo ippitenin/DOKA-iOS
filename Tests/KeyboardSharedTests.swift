@@ -1,0 +1,53 @@
+import XCTest
+@testable import DOKA
+
+final class KeyboardSharedTests: XCTestCase {
+    private var folder: URL!
+
+    override func setUpWithError() throws {
+        folder = FileManager.default.temporaryDirectory.appendingPathComponent("level-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: folder) }
+
+    /// Два отображения одного файла, как у приложения и клавиатуры.
+    func testLevelIsSeenThroughSharedMemory() throws {
+        let app = try XCTUnwrap(KeyboardLevel(folder: folder))
+        let keyboard = try XCTUnwrap(KeyboardLevel(folder: folder))
+        XCTAssertEqual(keyboard.value, 0)
+        app.value = 0.75
+        XCTAssertEqual(keyboard.value, 0.75)
+        app.value = 7
+        XCTAssertEqual(keyboard.value, 1)
+        app.value = .nan
+        XCTAssertEqual(keyboard.value, 0)
+    }
+
+    func testPastStandbyDoesNotCount() throws {
+        let name = "test-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let shared = KeyboardShared(defaults: defaults)
+        XCTAssertNil(shared.standbyUntil)
+        shared.standbyUntil = Date().addingTimeInterval(-1)
+        XCTAssertNil(shared.standbyUntil)
+        shared.standbyUntil = Date().addingTimeInterval(60)
+        XCTAssertNotNil(shared.standbyUntil)
+        XCTAssertTrue(shared.haptics)
+        shared.lastText = ""
+        XCTAssertNil(shared.lastText)
+    }
+
+    func testSpaceBetweenDictations() {
+        XCTAssertEqual(KeyboardText.joined("Привет", after: nil), "Привет")
+        XCTAssertEqual(KeyboardText.joined("Привет", after: ""), "Привет")
+        XCTAssertEqual(KeyboardText.joined("Привет", after: "Да."), " Привет")
+        XCTAssertEqual(KeyboardText.joined("привет", after: "ну"), " привет")
+        XCTAssertEqual(KeyboardText.joined("Привет", after: "Да. "), "Привет")
+        XCTAssertEqual(KeyboardText.joined("Привет", after: "строка\n"), "Привет")
+        XCTAssertEqual(KeyboardText.joined("Привет", after: "«"), "Привет")
+        XCTAssertEqual(KeyboardText.joined(", и ещё", after: "да"), ", и ещё")
+        XCTAssertEqual(KeyboardText.joined("«Да»", after: "сказал"), " «Да»")
+    }
+}

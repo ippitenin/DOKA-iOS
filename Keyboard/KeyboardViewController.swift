@@ -1,18 +1,40 @@
+import SwiftUI
 import UIKit
 
 /// Клавиатура DOKA. Намеренно тонкая: ни записи, ни распознавания здесь нет
-/// и быть не может — расширению запрещён микрофон, а лимит памяти у него
-/// в десятки мегабайт. Вся работа идёт в приложении, сюда приходит готовый текст.
+/// и быть не может, расширению запрещён микрофон, а память ограничена
+/// десятками мегабайт. Вся работа идёт в приложении, сюда приходит готовый
+/// текст. Вид рисует `KeyboardPanel`, порядок событий ведёт `KeyboardSession`.
 final class KeyboardViewController: UIInputViewController {
 
-    private let statusLabel = UILabel()
     private var session = KeyboardSession()
     private var timeout: Task<Void, Never>?
     private let mailbox = KeyboardMailbox.shared
+    private let shared = KeyboardShared.shared
+    /// Последняя вставка, её убирает кнопка отмены.
+    private var inserted: String?
+    private lazy var host = UIHostingController(rootView: panel)
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        buildUI()
+        addChild(host)
+        // Прозрачно до самого низа: стекло под клавиатуру кладёт система.
+        view.backgroundColor = .clear
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(host.view)
+        // Приоритет чуть ниже обязательного: при повороте и смене клавиатур
+        // система на миг ставит свою высоту, и ограничения спорили бы.
+        let height = view.heightAnchor.constraint(equalToConstant: KeyboardPanel.height)
+        height.priority = .init(999)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: view.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+            height
+        ])
+        host.didMove(toParent: self)
 
         KeyboardChannel.observe(KeyboardChannel.startedName) { [weak self] in
             // Чужая запись (например, запущенная в самом приложении) нас не касается.
@@ -30,6 +52,7 @@ final class KeyboardViewController: UIInputViewController {
             try? mailbox.markKeyboardReady()
             KeyboardChannel.post(KeyboardChannel.readyName)
         }
+        Haptics.isEnabled = shared?.haptics ?? true
         // Клавиатуру могли убрать или выгрузить, пока шло распознавание.
         // Берём только ответ на свою просьбу, буфер обмена не читаем.
         collectReply()
@@ -39,28 +62,24 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         handle(.hidden)
+        inserted = nil
     }
 
-    // MARK: - Действия
-
-    @objc private func tapMicrophone() {
-        // Без полного доступа общая папка закрыта на запись.
-        guard hasFullAccess else {
-            statusLabel.text = Self.L("keyboard.needsFullAccess")
-            return
-        }
-        handle(.tap)
-    }
-
-    @objc private func tapNextKeyboard() {
-        advanceToNextInputMode()
-    }
-
-    @objc private func tapDelete() {
-        textDocumentProxy.deleteBackward()
+    /// Поле или курсор сменились: убирать прежнюю вставку уже нельзя.
+    override func textDidChange(_ textInput: UITextInput?) {
+        super.textDidChange(textInput)
+        show()
     }
 
     // MARK: - Диктовка
+
+    private func start() {
+        // Без полного доступа общая папка закрыта на запись.
+        guard hasFullAccess else { return Haptics.play(.error) }
+        Haptics.play(.start)
+        inserted = nil
+        handle(.tap)
+    }
 
     private func collectReply() {
         guard let reply = mailbox?.takeReply() else { return }
@@ -77,16 +96,23 @@ final class KeyboardViewController: UIInputViewController {
                 try mailbox.placeRequest()
                 KeyboardChannel.post(KeyboardChannel.requestName)
             } catch {
-                _ = session.handle(.reply(.failure(Self.L("keyboard.needsFullAccess"))))
+                _ = session.handle(.reply(.failure(L("keyboard.needsFullAccess"))))
+                Haptics.play(.error)
             }
         case .sendStop:
             KeyboardChannel.post(KeyboardChannel.stopName)
+        case .sendCancel:
+            // Сначала забываем просьбу: ответ приложения об отмене уже не нужен.
+            mailbox?.cancelRequest()
+            KeyboardChannel.post(KeyboardChannel.cancelName)
         case .cancelRequest:
             mailbox?.cancelRequest()
+            Haptics.play(.error)
         case .insert(let text):
-            textDocumentProxy.insertText(text)
+            insert(text)
+            Haptics.play(.success)
         case nil:
-            break
+            if case .reply(.failure) = event { Haptics.play(.error) }
         }
         if session.state != before { restartTimeout() }
         show()
@@ -102,80 +128,98 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
-    private func show() {
-        let recording = session.state == .recording
-        micButton.configuration?.title = recording ? Self.L("keyboard.stop") : Self.L("keyboard.dictate")
-        micButton.configuration?.image = UIImage(systemName: recording ? "stop.fill" : "mic.fill")
-        micButton.isEnabled = session.state == .idle || recording
-        statusLabel.text = text(for: session.message)
+    // MARK: - Правка текста
+
+    private func insert(_ text: String) {
+        let ready = shared?.smartSpacing == false ? text
+            : KeyboardText.joined(text, after: textDocumentProxy.documentContextBeforeInput)
+        textDocumentProxy.insertText(ready)
+        inserted = ready
     }
 
-    private func text(for message: KeyboardSession.Message) -> String {
-        switch message {
-        case .none: return ""
-        case .starting: return Self.L("keyboard.starting")
-        case .recording: return Self.L("keyboard.recording")
-        case .transcribing: return Self.L("keyboard.transcribing")
-        case .inserted: return Self.L("keyboard.inserted")
-        case .notResponding: return Self.L("keyboard.notResponding")
-        case .noText: return Self.L("keyboard.noText")
-        case .failed(let reason): return reason
+    private func type(_ text: String) {
+        inserted = nil
+        textDocumentProxy.insertText(text)
+        show()
+    }
+
+    private func delete() {
+        inserted = nil
+        textDocumentProxy.deleteBackward()
+        show()
+    }
+
+    /// Убирает последнюю вставку, если перед курсором до сих пор она. Поле
+    /// отдаёт не весь текст, поэтому сверяем видимый хвост.
+    private func undo() {
+        guard let inserted, let context = textDocumentProxy.documentContextBeforeInput, !context.isEmpty,
+              inserted.hasSuffix(context) || context.hasSuffix(inserted) else {
+            self.inserted = nil
+            return show()
+        }
+        for _ in inserted { textDocumentProxy.deleteBackward() }
+        self.inserted = nil
+        show()
+    }
+
+    // MARK: - Вид
+
+    private func show() { host.rootView = panel }
+
+    private var panel: KeyboardPanel {
+        let status = status
+        return KeyboardPanel(
+            phase: phase, message: status.text, tone: status.tone, labels: Self.labels,
+            hasLast: shared?.lastText != nil, canUndo: inserted != nil, showsGlobe: needsInputModeSwitchKey,
+            level: { Double(KeyboardLevel.shared?.value ?? 0) },
+            actions: .init(start: { [weak self] in self?.start() },
+                           stop: { [weak self] in Haptics.play(.stop); self?.handle(.tap) },
+                           cancel: { [weak self] in Haptics.play(.warning); self?.handle(.cancel) },
+                           type: { [weak self] in self?.type($0) },
+                           delete: { [weak self] in self?.delete() },
+                           insertLast: { [weak self] in
+                               guard let self, let text = self.shared?.lastText else { return }
+                               self.insert(text)
+                               self.show()
+                           },
+                           undo: { [weak self] in self?.undo() },
+                           globe: { [weak self] in self?.advanceToNextInputMode() }))
+    }
+
+    private var phase: RecordButton.Phase {
+        switch session.state {
+        case .idle: return .idle
+        // Капелька раскрывается сразу под пальцем, ответ приложения приходит
+        // через доли секунды.
+        case .starting, .recording: return .recording
+        case .transcribing: return .transcribing
         }
     }
 
-    // MARK: - UI
-
-    private lazy var micButton: UIButton = {
-        var config = UIButton.Configuration.filled()
-        config.title = Self.L("keyboard.dictate")
-        config.image = UIImage(systemName: "mic.fill")
-        config.imagePadding = 8
-        config.cornerStyle = .large
-        let button = UIButton(configuration: config)
-        button.addTarget(self, action: #selector(tapMicrophone), for: .touchUpInside)
-        return button
-    }()
-
-    private func buildUI() {
-        view.backgroundColor = .secondarySystemBackground
-
-        var nextConfig = UIButton.Configuration.gray()
-        nextConfig.image = UIImage(systemName: "globe")
-        let next = UIButton(configuration: nextConfig)
-        next.addTarget(self, action: #selector(tapNextKeyboard), for: .touchUpInside)
-
-        var deleteConfig = UIButton.Configuration.gray()
-        deleteConfig.image = UIImage(systemName: "delete.left")
-        let delete = UIButton(configuration: deleteConfig)
-        delete.addTarget(self, action: #selector(tapDelete), for: .touchUpInside)
-
-        statusLabel.font = .preferredFont(forTextStyle: .footnote)
-        statusLabel.textColor = .secondaryLabel
-        statusLabel.textAlignment = .center
-        statusLabel.numberOfLines = 0
-
-        let row = UIStackView(arrangedSubviews: [next, micButton, delete])
-        row.spacing = 10
-        row.distribution = .fill
-        micButton.setContentHuggingPriority(.defaultLow, for: .horizontal)
-
-        let stack = UIStackView(arrangedSubviews: [row, statusLabel])
-        stack.axis = .vertical
-        stack.spacing = 10
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(stack)
-
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 14),
-            stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -14),
-            stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 14),
-            view.heightAnchor.constraint(equalToConstant: 180)
-        ])
+    private var status: (text: String, tone: KeyboardPanel.Tone) {
+        guard hasFullAccess else { return (L("keyboard.needsFullAccess"), .warning) }
+        switch session.message {
+        case .none, .inserted, .cancelled:
+            guard let until = shared?.standbyUntil else { return (L("keyboard.asleep"), .warning) }
+            return (L("keyboard.standby", until.formatted(date: .omitted, time: .shortened)), .ready)
+        case .starting: return (L("keyboard.starting"), .normal)
+        case .recording: return (L("keyboard.recording"), .normal)
+        case .transcribing: return (L("keyboard.transcribing"), .normal)
+        case .notResponding: return (L("keyboard.notResponding"), .warning)
+        case .noText: return (L("keyboard.noText"), .warning)
+        case .failed(let reason): return (reason, .warning)
+        }
     }
 
-    /// Свой минимальный L(): ядро приложения расширению недоступно,
-    /// а строк здесь немного.
-    private static func L(_ key: String) -> String {
-        NSLocalizedString(key, bundle: Bundle(for: KeyboardViewController.self), comment: "")
-    }
+    private static let labels = KeyboardPanel.Labels(
+        record: .init(start: L("keyboard.dictate"), stop: L("keyboard.stop"), cancel: L("keyboard.cancel"),
+                      transcribing: L("keyboard.transcribing")),
+        last: L("keyboard.last"), undo: L("keyboard.undo"), space: L("keyboard.space"),
+        newLine: L("keyboard.newLine"), delete: L("keyboard.delete"), globe: L("keyboard.globe"))
+}
+
+/// Строка из бандла клавиатуры: ядро приложения расширению недоступно.
+private func L(_ key: String, _ args: CVarArg...) -> String {
+    let text = NSLocalizedString(key, bundle: Bundle(for: KeyboardViewController.self), comment: "")
+    return args.isEmpty ? text : String(format: text, arguments: args)
 }

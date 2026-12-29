@@ -10,6 +10,8 @@ enum KeyboardChannel {
     static let requestName = "com.pitenin.doka.dictation.request"
     /// Клавиатура просит остановить запись и распознать.
     static let stopName = "com.pitenin.doka.dictation.stop"
+    /// Клавиатура отменяет запись, текст не нужен.
+    static let cancelName = "com.pitenin.doka.dictation.cancel"
     /// Приложение подтверждает: запись пошла.
     static let startedName = "com.pitenin.doka.dictation.started"
     /// Приложение сообщает: в ящике ответ, текст или причина неудачи.

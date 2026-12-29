@@ -10,6 +10,8 @@ struct KeyboardSession: Equatable {
 
     enum Event: Equatable {
         case tap
+        /// Крестик: запись выбросить.
+        case cancel
         /// Приложение подтвердило: запись пошла.
         case started
         case reply(KeyboardMailbox.Reply)
@@ -19,12 +21,12 @@ struct KeyboardSession: Equatable {
     }
 
     enum Command: Equatable {
-        case sendRequest, sendStop, cancelRequest
+        case sendRequest, sendStop, sendCancel, cancelRequest
         case insert(String)
     }
 
     enum Message: Equatable {
-        case none, starting, recording, transcribing, inserted
+        case none, starting, recording, transcribing, inserted, cancelled
         case notResponding, noText
         case failed(String)
     }
@@ -47,6 +49,8 @@ struct KeyboardSession: Equatable {
             return move(to: .starting, .starting, .sendRequest)
         case (.tap, .recording), (.hidden, .recording), (.hidden, .starting):
             return move(to: .transcribing, .transcribing, .sendStop)
+        case (.cancel, .recording), (.cancel, .starting), (.cancel, .transcribing):
+            return move(to: .idle, .cancelled, .sendCancel)
         case (.started, .starting), (.started, .idle):
             return move(to: .recording, .recording, nil)
         case (.reply(.text(let text)), _):
@@ -57,7 +61,7 @@ struct KeyboardSession: Equatable {
             return move(to: .idle, .notResponding, .cancelRequest)
         case (.timedOut, .transcribing):
             return move(to: .idle, .noText, .cancelRequest)
-        case (.tap, _), (.started, _), (.timedOut, _), (.hidden, _):
+        case (.tap, _), (.cancel, _), (.started, _), (.timedOut, _), (.hidden, _):
             return nil
         }
     }

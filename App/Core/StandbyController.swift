@@ -23,7 +23,11 @@ final class StandbyController: ObservableObject {
     static let idleLimit: TimeInterval = 3600
 
     /// До какого времени дежурим; nil — не дежурим.
-    @Published private(set) var activeUntil: Date?
+    @Published private(set) var activeUntil: Date? {
+        didSet { onChange?(activeUntil) }
+    }
+    /// Срок сменился: о нём должна знать клавиатура.
+    var onChange: ((Date?) -> Void)?
     var isActive: Bool { activeUntil != nil }
     /// Микрофон не дался. Отличает неудачу от первых мгновений запуска.
     @Published private(set) var hasFailed = false

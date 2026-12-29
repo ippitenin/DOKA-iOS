@@ -62,6 +62,9 @@ struct SettingsView: View {
             if setup.keyboardAdded {
                 StandbyRow()
                 CardDivider(leading: Self.textEdge)
+                CardToggle(title: L("settings.smartSpacing"), icon: IconTile(symbol: "space", color: DS.Tile.general),
+                           help: L("settings.smartSpacing.help"), isOn: $settings.smartSpacing)
+                CardDivider(leading: Self.textEdge)
             }
             Button { showSetup = true } label: {
                 CardLink(title: L("settings.setup"), icon: IconTile(symbol: "checklist", color: DS.Tile.service),

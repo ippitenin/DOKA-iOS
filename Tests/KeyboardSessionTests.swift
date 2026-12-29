@@ -78,4 +78,20 @@ final class KeyboardSessionTests: XCTestCase {
         // Клавиатуру выгрузили, пока шло распознавание: новая начинает с покоя.
         XCTAssertEqual(session.handle(.reply(.text("Дождалась"))), .insert("Дождалась"))
     }
+
+    func testCancelDropsDictationInAnyBusyState() {
+        for steps in [[KeyboardSession.Event.tap], [.tap, .started], [.tap, .started, .tap]] {
+            var session = KeyboardSession()
+            for step in steps { _ = session.handle(step) }
+            XCTAssertEqual(session.handle(.cancel), .sendCancel)
+            XCTAssertEqual(session.state, .idle)
+            XCTAssertEqual(session.message, .cancelled)
+        }
+    }
+
+    func testCancelInIdleDoesNothing() {
+        var session = KeyboardSession()
+        XCTAssertNil(session.handle(.cancel))
+        XCTAssertEqual(session.message, .none)
+    }
 }
