@@ -23,6 +23,7 @@ DOKA для iPhone, голосовая диктовка: запись, расп�
 ./scripts/tinyasr.sh [--force]      # библиотека и модели в Vendor/, зовётся сам
 ./scripts/screenshots.sh            # экраны для README с придуманными диктовками
 ./scripts/sim.sh shot имя           # снимок симулятора
+swift scripts/make-appicon.swift    # иконка и логотип из design/Logo_DOKA.pdf
 xcrun simctl spawn booted scripts/dokactl/dokactl dictate|stop|selftest|bench|tab0…tab4
 ```
 
@@ -106,6 +107,11 @@ xcrun devicectl device copy from --device <UDID> --domain-type appDataContainer 
 Пробная сборка (`project.trial.yml`) берёт команду и идентификатор из `Signing.local`, который в git не попадает.
 У бесплатной команды подпись живёт 7 дней, App Group ей доступна. Идентификатор пробной сборки должен быть свой: личная
 команда заняла бы `com.pitenin.doka`, и компания уже не смогла бы его зарегистрировать.
+
+## Иконка
+
+`App/AppIcon.icon` из двух слоёв, фон и лепестки, собирает `scripts/make-appicon.swift`. Фон обязан быть полным непрозрачным
+квадратом: углы iPhone режет сам, и у картинки с готовым скруглением по краю видна светлая кромка.
 
 ## Строки
 
