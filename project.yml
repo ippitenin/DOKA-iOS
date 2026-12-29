@@ -39,6 +39,13 @@ targets:
       # после установки. Папку Vendor/ собирает scripts/tinyasr.sh.
       - path: Vendor/models
         buildPhase: resources
+      # Лицензии показывает экран «О DOKA».
+      - path: LICENSE
+        buildPhase: resources
+      - path: THIRD_PARTY_LICENSES.md
+        buildPhase: resources
+      - path: Vendor/LICENSE-EXCEPTION-tinyasr.md
+        buildPhase: resources
     dependencies:
       - target: DOKAKeyboard
         embed: true

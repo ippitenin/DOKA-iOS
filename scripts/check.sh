@@ -17,7 +17,7 @@ mkdir -p "$DERIVED"
 rm -rf "$RESULT"
 
 echo "1. Строки и plist"
-plutil -lint -s App/Resources/*.lproj/Localizable.strings Keyboard/Resources/*.lproj/Localizable.strings \
+plutil -lint -s App/Resources/*.lproj/*.strings Keyboard/Resources/*.lproj/Localizable.strings \
   App/Info.plist Keyboard/Info.plist Shared/AppGroup.entitlements
 ./scripts/check-localization.py
 

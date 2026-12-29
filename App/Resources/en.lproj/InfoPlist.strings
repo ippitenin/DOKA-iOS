@@ -1,0 +1,2 @@
+/* Запрос доступа к микрофону */
+"NSMicrophoneUsageDescription" = "DOKA uses the microphone to record your speech and turn it into text.";

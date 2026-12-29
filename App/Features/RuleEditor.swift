@@ -89,7 +89,7 @@ struct RuleEditor: View {
                             dismiss()
                             onDelete(draft.rule)
                         }
-                        .foregroundStyle(DS.Tone.danger)
+                        .foregroundStyle(DS.Tone.dangerText)
                         .frame(maxWidth: .infinity)
                     }
                     .dsListRow()

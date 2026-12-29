@@ -20,6 +20,16 @@ enum SpeechEngineID: String, CaseIterable, Identifiable {
         case .whisperKit: return L("engine.whisper")
         }
     }
+
+    /// Где считает и какие языки знает.
+    var about: String {
+        switch self {
+        case .tinyASR: return L("engine.tinyasr.about")
+        case .nexara: return L("engine.nexara.about")
+        case .appleSpeech: return L("engine.apple.about")
+        case .whisperKit: return L("engine.whisper.about")
+        }
+    }
 }
 
 /// Готовность движка к работе — единственный источник правды для UI:

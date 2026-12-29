@@ -73,7 +73,15 @@ final class ScreenWalk: XCTestCase {
     func testSettings() {
         app.element("home.settings").tap()
         shot("настройки")
+        app.element("settings.engine").tap()
+        shot("движок")
+        back()
+        app.element("settings.language").tap()
+        shot("язык")
+        back()
         app.swipeUp()
         shot("настройки-низ")
+        app.element("settings.about").tap()
+        shot("о-doka")
     }
 }

@@ -119,6 +119,12 @@ enum DS {
         static let transcribing = Color(red: 0.55, green: 0.62, blue: 0.99)
         static let warning = Color(red: 1.0, green: 0.70, blue: 0.28)
         static let danger = Color(red: 1.0, green: 0.36, blue: 0.36)
+        /// Он же для текста, на светлом фоне темнее.
+        static let dangerText = Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 1.0, green: 0.45, blue: 0.43, alpha: 1)
+                : UIColor(red: 0.80, green: 0.14, blue: 0.16, alpha: 1)
+        })
         static let ready = Color(red: 0.36, green: 0.80, blue: 0.56)
         /// Он же для текста, на светлом фоне темнее.
         static let readyText = Color(uiColor: UIColor { traits in
