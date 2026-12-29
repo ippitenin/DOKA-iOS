@@ -108,7 +108,9 @@ private actor TinyASRRuntime {
     func transcribe(wavURL: URL, language: TinyASRLanguage.Choice) throws -> (text: String, language: String) {
         try Task.checkCancellation()
         let models = try loadedModels()
-        let samples = TinyASRGain.apply(to: try Self.samples(of: wavURL))
+        let recorded = try Self.samples(of: wavURL)
+        DebugLog.write(String(format: "уровень записи %.0f дБ", TinyASRGain.level(of: recorded)))
+        let samples = TinyASRGain.apply(to: recorded)
         let code: String
         switch language {
         case .fixed(let fixed): code = fixed

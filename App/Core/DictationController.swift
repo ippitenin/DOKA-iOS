@@ -294,7 +294,8 @@ final class DictationController: ObservableObject {
             return
         } catch {
             guard generation == gen else { return }
-            DebugLog.write("распознавание не вышло: \(error as NSError)")
+            DebugLog.write("распознавание не вышло: \(error as NSError), "
+                + String(format: "запись %.1f с, речи %.1f с", duration, speechDuration))
             fail(error.localizedDescription, origin: origin)
         }
     }
