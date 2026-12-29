@@ -11,12 +11,15 @@ import Foundation
 /// поэтому `@unchecked Sendable` корректен.
 final class AudioStore: @unchecked Sendable {
     static let shared = AudioStore()
+    /// Звук расшифрованных файлов. Папка своя: история диктовок в `audio/`
+    /// удаляет всё, чего не знает.
+    static let files = AudioStore(folder: "transcript-audio")
 
     private let dir: URL
 
-    private init() {
+    private init(folder: String = "audio") {
         let base = AppDataFolder.currentURL
-            .appendingPathComponent("audio", isDirectory: true)
+            .appendingPathComponent(folder, isDirectory: true)
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         dir = base
     }
@@ -52,6 +55,7 @@ final class AudioStore: @unchecked Sendable {
             }
             // AVAudioFile сам конвертит PCM-буфер в AAC при записи.
             while input.framePosition < input.length {
+                try Task.checkCancellation()
                 try input.read(into: buffer)
                 if buffer.frameLength == 0 { break }
                 try output.write(from: buffer)

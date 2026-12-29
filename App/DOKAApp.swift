@@ -15,6 +15,7 @@ struct DOKAApp: App {
                 .tint(DS.accentText)
                 .task {
                     resumeStandbyIfWanted()
+                    TranscriptHistoryStore.shared.resumePendingJobs()
                     await dictation.prepareActiveEngine()
                 }
                 .onChange(of: settings.engineID) { _, _ in

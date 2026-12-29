@@ -42,7 +42,7 @@ same inside Notes, messengers, mail and other apps. A version for Mac lives in
 - **A keyboard for any app.** Tap Dictate, speak, tap Stop, and the text appears at the cursor.
 - **Dictionary.** Your own replacements plus a built-in list of 352 names: “в телеграме” becomes “в Telegram”.
 - **History and statistics.** The last 200 dictations with one-tap copy, word counts and speaking speed.
-- **File transcription.** Audio and video through the Nexara cloud service, with speaker separation.
+- **File transcription.** Audio and video right on the iPhone, offline. Transcripts are kept in a library with a player and timestamps and export to TXT, SRT and VTT. The Nexara cloud service can also tell speakers apart.
 
 ### How well it works
 
@@ -88,7 +88,8 @@ when you open DOKA.
 
 History, statistics and the dictionary are stored on the iPhone. Dictation audio is deleted right after
 recognition. The Nexara key is kept in the Keychain. The keyboard does not read the clipboard and has no
-network code. File transcription always uses Nexara.
+network code. Files are
+transcribed on the iPhone, and go to Nexara only if you choose it.
 
 ## Build from source
 

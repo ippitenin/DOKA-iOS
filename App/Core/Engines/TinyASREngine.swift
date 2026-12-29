@@ -36,6 +36,19 @@ final class TinyASREngine: SpeechEngine {
                                modelTag: "tinyasr-en-ru-uk", providerTag: "tinyasr")
     }
 
+    /// Расшифровка файла: слова с временем. Запись читается порциями, память от
+    /// её длины не зависит. Диктовка, начатая посреди файла, ждёт один кусок.
+    func transcribeFile(wavURL: URL, language: String?,
+                        onProgress: @escaping @Sendable (Double) -> Void) async throws -> FileSpeech {
+        let choice = TinyASRLanguage.choice(for: language)
+        guard choice != .unsupported else {
+            throw EngineError.notReady(.unsupported(L("error.tinyasrLanguage")))
+        }
+        let speech = try await loadedRuntime().transcribeFile(wavURL: wavURL, language: choice, onProgress: onProgress)
+        guard !speech.words.isEmpty else { throw EngineError.emptyResult }
+        return speech
+    }
+
     /// Идущее распознавание держит `runtime` само и доработает до конца,
     /// память освободится после него.
     func release() {
@@ -64,6 +77,42 @@ private struct TinyASRFiles: Sendable {
               let language = bundle.url(forResource: "tinylid", withExtension: "bin") else { return nil }
         return TinyASRFiles(recognizer: recognizer, voiceDetector: voice, languageDetector: language)
     }()
+}
+
+/// Что услышали в файле.
+struct FileSpeech {
+    let words: [TranscriptWord]
+    let language: String
+}
+
+/// WAV 16 кГц mono порциями.
+private final class WavReader {
+    private let file: AVAudioFile
+
+    init(url: URL) throws {
+        file = try AVAudioFile(forReading: url)
+        guard file.processingFormat.sampleRate == Double(WavWriter.sampleRate),
+              file.processingFormat.channelCount == 1 else { throw AudioFileDecoder.DecoderError.readFailed }
+    }
+
+    var length: Int { Int(file.length) }
+    var duration: Double { Double(file.length) / Double(WavWriter.sampleRate) }
+
+    func rewind() { file.framePosition = 0 }
+
+    /// `nil` в конце записи.
+    func read(_ count: Int) throws -> [Float]? {
+        let count = min(count, Int(file.length - file.framePosition))
+        guard count > 0 else { return nil }
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(count)) else {
+            throw AudioFileDecoder.DecoderError.readFailed
+        }
+        try file.read(into: buffer, frameCount: AVAudioFrameCount(count))
+        guard let channel = buffer.floatChannelData?[0], buffer.frameLength > 0 else {
+            throw AudioFileDecoder.DecoderError.readFailed
+        }
+        return Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+    }
 }
 
 /// Загруженная модель. Свой последовательный исполнитель: распознавание —
@@ -143,6 +192,67 @@ private actor TinyASRRuntime {
         return (pieces.joined(separator: " "), code)
     }
 
+    /// Файл на минуты и часы. После каждого куска очередь свободна, поэтому
+    /// диктовка, пришедшая посреди файла, встаёт перед следующим куском.
+    func transcribeFile(wavURL: URL, language: TinyASRLanguage.Choice,
+                        onProgress: @Sendable (Double) -> Void) async throws -> FileSpeech {
+        try Task.checkCancellation()
+        let models = try loadedModels()
+        let audio = try WavReader(url: wavURL)
+
+        // Первый проход меряет громкость всей записи, второй распознаёт.
+        var meter = TinyASRGain.Meter()
+        while let samples = try audio.read(Self.languageSamples) {
+            meter.add(samples)
+            await Task.yield()
+            try Task.checkCancellation()
+        }
+        let gain = TinyASRGain.gain(for: meter.level)
+
+        var code = TinyASRLanguage.fallback
+        if case .fixed(let fixed) = language {
+            code = fixed
+        } else {
+            // Запись может начинаться с тишины или музыки: берём первую минуту,
+            // в которой нашлась речь.
+            audio.rewind()
+            while let samples = try audio.read(Self.languageSamples) {
+                let raised = TinyASRGain.amplify(samples, by: gain)
+                if let found = Self.detectSpeech(raised, models: models) {
+                    code = TinyASRLanguage.resolve(detected: found.code, probability: found.probability)
+                    break
+                }
+                await Task.yield()
+                try Task.checkCancellation()
+            }
+        }
+
+        var reason = ErrorBuffer()
+        guard let file = tinyasr_file_new(models.recognizer, code, 0, &reason.bytes, reason.bytes.count) else {
+            throw reason.error
+        }
+        defer { tinyasr_file_free(file) }
+
+        var words: [TranscriptWord] = []
+        func drain() async throws {
+            while let json = tinyasr_file_next(file) {
+                TinyASRText.append(piece: String(cString: json), to: &words)
+                onProgress(min(1, Double(tinyasr_file_position(file)) / max(audio.duration, 0.01)))
+                await Task.yield()
+                try Task.checkCancellation()
+            }
+        }
+        audio.rewind()
+        while let samples = try audio.read(Self.chunkSamples) {
+            let raised = TinyASRGain.amplify(samples, by: gain)
+            raised.withUnsafeBufferPointer { tinyasr_file_push(file, $0.baseAddress, $0.count) }
+            try await drain()
+        }
+        tinyasr_file_finish(file)
+        try await drain()
+        return FileSpeech(words: words, language: code)
+    }
+
     private func loadedModels() throws -> Models {
         if let models { return models }
         var reason = ErrorBuffer()
@@ -168,12 +278,18 @@ private actor TinyASRRuntime {
     }
 
     private static func detect(_ samples: [Float], models: Models) -> String {
+        let found = detectSpeech(samples, models: models)
+        return TinyASRLanguage.resolve(detected: found?.code, probability: found?.probability ?? 0)
+    }
+
+    /// `nil`, если речи в записи не нашлось.
+    private static func detectSpeech(_ samples: [Float], models: Models) -> (code: String, probability: Float)? {
         var code = [CChar](repeating: 0, count: 32)
         var probability: Float = 0
         let found = tinylid_detect(models.languageDetector, samples, min(samples.count, languageSamples),
                                    TinyASRLanguage.supported.joined(separator: ","),
                                    &code, code.count, &probability)
-        return TinyASRLanguage.resolve(detected: found == 1 ? String(cString: code) : nil, probability: probability)
+        return found == 1 ? (String(cString: code), probability) : nil
     }
 
     /// Быстрые ядра. Делить работу ещё и с медленными, по замерам авторов,
@@ -187,17 +303,8 @@ private actor TinyASRRuntime {
 
     /// WAV 16 кГц mono целиком: диктовка — секунды и минуты.
     private static func samples(of url: URL) throws -> [Float] {
-        let file = try AVAudioFile(forReading: url)
-        guard file.processingFormat.sampleRate == Double(WavWriter.sampleRate),
-              file.processingFormat.channelCount == 1 else { throw AudioFileDecoder.DecoderError.readFailed }
-        guard file.length > 0 else { return [] }
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat,
-                                            frameCapacity: AVAudioFrameCount(file.length)) else {
-            throw AudioFileDecoder.DecoderError.readFailed
-        }
-        try file.read(into: buffer)
-        guard let channel = buffer.floatChannelData?[0] else { throw AudioFileDecoder.DecoderError.readFailed }
-        return Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+        let reader = try WavReader(url: url)
+        return try reader.read(reader.length) ?? []
     }
 
     /// Буфер, в который библиотека пишет причину отказа.

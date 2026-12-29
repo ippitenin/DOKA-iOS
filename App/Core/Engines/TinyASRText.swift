@@ -8,7 +8,12 @@ enum TinyASRText {
         let text: String
         /// Слово пишется слитно с предыдущим.
         let join: Bool?
+        let start: Double?
+        let end: Double?
     }
+
+    /// Пауза длиннее этой начинает новый фрагмент при любой детализации.
+    static let longPause: Double = 3
 
     /// Кусок ответа библиотеки (JSON-массив слов) в строку.
     static func text(fromPiece json: String) -> String {
@@ -17,6 +22,46 @@ enum TinyASRText {
             if !result.isEmpty, word.join != true { result += " " }
             result += word.text
         }
+    }
+
+    /// Добавляет слова куска с временем. Время в файле только растёт, поэтому
+    /// сбившуюся метку подтягиваем к предыдущему слову.
+    static func append(piece json: String, to words: inout [TranscriptWord]) {
+        guard let piece = try? JSONDecoder().decode([Word].self, from: Data(json.utf8)) else { return }
+        for word in piece {
+            let text = word.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            let start = max(word.start ?? 0, words.last?.start ?? 0)
+            let end = max(word.end ?? start, start)
+            if word.join == true, let previous = words.last {
+                words[words.count - 1] = TranscriptWord(text: previous.text + text, start: previous.start,
+                                                        end: max(previous.end, end))
+            } else {
+                words.append(TranscriptWord(text: text, start: start, end: end))
+            }
+        }
+    }
+
+    /// Слова в результат той же формы, что приходит с сервера. Сегменты режем
+    /// только по долгим паузам, на фрагменты их делит `TimestampDetail`.
+    static func transcript(_ speech: FileSpeech, duration: Double) -> TranscriptResult {
+        var groups: [[TranscriptWord]] = []
+        for word in speech.words {
+            if let last = groups.last?.last, word.start - last.end <= longPause {
+                groups[groups.count - 1].append(word)
+            } else {
+                groups.append([word])
+            }
+        }
+        let segments = groups.map { group in
+            TranscriptSegment(speaker: nil, start: group[0].start, end: group[group.count - 1].end,
+                              text: TranscriptSegmentSplitter.joinWords(group))
+        }
+        // Абзацы по полминуты: сплошную простыню на час читать нельзя.
+        let paragraphs = TranscriptSegmentSplitter.split(segments: segments, words: speech.words)
+        return TranscriptResult(fullText: paragraphs.map(\.text).joined(separator: "\n\n"), language: speech.language,
+                                duration: duration, segments: paragraphs, rawSegments: segments,
+                                words: speech.words, llmOutput: nil)
     }
 }
 
@@ -66,22 +111,45 @@ enum TinyASRGain {
     /// Уровень речи: 95-й процентиль громкости коротких окон. Среднее по
     /// записи занижали бы паузы.
     static func level(of samples: [Float]) -> Float {
-        var levels = stride(from: 0, through: samples.count - window, by: window).map { start -> Float in
-            var meanSquare: Float = 0
-            samples.withUnsafeBufferPointer {
-                vDSP_measqv($0.baseAddress! + start, 1, &meanSquare, vDSP_Length(window))
+        var meter = Meter()
+        meter.add(samples)
+        return meter.level
+    }
+
+    /// Тот же замер порциями, для записи, которая целиком в память не нужна.
+    /// Размер порции кратен окну, иначе хвосты порций выпадут из замера.
+    struct Meter {
+        private var levels: [Float] = []
+
+        mutating func add(_ samples: [Float]) {
+            levels += stride(from: 0, through: samples.count - window, by: window).map { start -> Float in
+                var meanSquare: Float = 0
+                samples.withUnsafeBufferPointer {
+                    vDSP_measqv($0.baseAddress! + start, 1, &meanSquare, vDSP_Length(window))
+                }
+                return 10 * log10(max(meanSquare, 1e-12))
             }
-            return 10 * log10(max(meanSquare, 1e-12))
         }
-        guard !levels.isEmpty else { return -.infinity }
-        levels.sort()
-        return levels[min(levels.count - 1, levels.count * 95 / 100)]
+
+        var level: Float {
+            guard !levels.isEmpty else { return -.infinity }
+            let sorted = levels.sorted()
+            return sorted[min(sorted.count - 1, sorted.count * 95 / 100)]
+        }
+    }
+
+    /// Во сколько раз поднять громкость. `nil`, если трогать запись не надо.
+    static func gain(for level: Float) -> Float? {
+        guard level > silenceLevel, level < quietLevel else { return nil }
+        return pow(10, min(targetLevel - level, maxGain) / 20)
+    }
+
+    static func amplify(_ samples: [Float], by gain: Float?) -> [Float] {
+        guard let gain else { return samples }
+        return vDSP.clip(vDSP.multiply(gain, samples), to: -1...1)
     }
 
     static func apply(to samples: [Float]) -> [Float] {
-        let level = level(of: samples)
-        guard level > silenceLevel, level < quietLevel else { return samples }
-        let gain = pow(10, min(targetLevel - level, maxGain) / 20)
-        return vDSP.clip(vDSP.multiply(gain, samples), to: -1...1)
+        amplify(samples, by: gain(for: level(of: samples)))
     }
 }

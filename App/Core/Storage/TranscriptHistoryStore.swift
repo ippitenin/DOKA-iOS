@@ -20,6 +20,13 @@ struct StoredTranscript: Codable, Equatable {
         llmOutput = result.llmOutput
     }
 
+    /// Спикеры в порядке появления.
+    var speakers: [String]? {
+        var seen: [String] = []
+        for case let speaker? in rawSegments.map(\.speaker) where !seen.contains(speaker) { seen.append(speaker) }
+        return seen.isEmpty ? nil : seen
+    }
+
     /// Результат с нарезкой под запрошенную детализацию — тем же путём
     /// `withDetail`, что и живой ответ сервера.
     func toResult(detail: TimestampDetail) -> TranscriptResult {
@@ -29,40 +36,72 @@ struct StoredTranscript: Codable, Equatable {
     }
 }
 
-/// Одна запись «Недавних транскрибаций». Запись со статусом `inProgress` и
-/// `jobID` — одновременно элемент списка и точка восстановления async-задачи
-/// после перезапуска приложения.
+/// Запись библиотеки без самого текста: текст лежит в своём файле и читается,
+/// когда запись открывают. Запись со статусом `inProgress` и `jobID` — ещё и
+/// точка восстановления задачи Nexara после перезапуска приложения.
 struct FileTranscriptRecord: Codable, Identifiable, Equatable {
     enum Status: Codable, Equatable {
         case inProgress
         case done
         case error(String)       // локализованный текст для показа
-        case cancelled           // отменена пользователем: задачу на сервере
-                                 // остановить нельзя, но результат не забираем
+        case cancelled           // только из старых журналов
     }
 
     let id: UUID
-    let fileName: String         // имя исходного файла: показ + база «Сохранить как…»
+    let fileName: String
     let date: Date               // момент постановки; от него же дедлайн 12 ч
     var status: Status
-    var result: StoredTranscript?    // только при .done
-    let provider: String             // SettingsStore.providerTagForHistory
+    /// Текст внутри журнала. Так писали первые сборки, при загрузке он
+    /// переезжает в свой файл.
+    var result: StoredTranscript?
+    let provider: String
     var language: String?
     var duration: Double?
-    var jobID: String?               // async-задача Nexara; nil — sync кастомного сервиса
+    var jobID: String?           // задача Nexara; у расшифровки на iPhone её нет
+
+    // Появились вместе с библиотекой, у старых записей их нет.
+    /// Имя, которое дал человек.
+    var title: String?
+    /// Спикеры в порядке появления, как их назвал сервер.
+    var speakers: [String]?
+    /// Имена, которые дал человек, по серверным.
+    var speakerNames: [String: String]?
+    var audioFileName: String?
+
+    static let localProvider = "tinyasr"
+
+    /// Своё имя, иначе имя файла без расширения.
+    var displayTitle: String {
+        if let title, !title.isEmpty { return title }
+        let name = (fileName as NSString).deletingPathExtension
+        return name.isEmpty ? fileName : name
+    }
+
+    var isLocal: Bool { provider == Self.localProvider }
+    var isVideo: Bool { Self.isVideo(fileName) }
+
+    func speakerName(_ raw: String) -> String {
+        speakerNames?[raw] ?? SpeakerName.displayName(for: raw)
+    }
+
+    static func isVideo(_ fileName: String) -> Bool {
+        ["mp4", "mov", "m4v", "avi", "mkv"].contains((fileName as NSString).pathExtension.lowercased())
+    }
 }
 
-/// «Недавние транскрибации»: журнал файловых транскрипций поверх JSON-файла
-/// в папке данных. Намеренно ОТДЕЛЬНЫЙ от `HistoryStore` диктовки — пайплайны
-/// изолированы (инвариант проекта). Хранит полный результат (сегменты, слова,
-/// анализ): открытие записи полностью восстанавливает карточки «Транскрибация»
-/// и «Анализ», включая смену детализации и все форматы экспорта.
+/// Библиотека расшифровок. От `HistoryStore` диктовки отделена намеренно:
+/// файлы и диктовка друг о друге не знают.
+///
+/// `transcripts.json` хранит список, `transcripts/<id>.json` текст каждой
+/// записи. В одном файле переименование переписывало бы мегабайты слов.
 @MainActor
 final class TranscriptHistoryStore: ObservableObject {
-    static let shared = TranscriptHistoryStore()
-    private static let limit = 50
+    static let shared: TranscriptHistoryStore = {
+        let store = TranscriptHistoryStore(folder: AppDataFolder.currentURL)
+        AudioStore.files.pruneOrphans(keeping: Set(store.records.compactMap(\.audioFileName)))
+        return store
+    }()
 
-    /// Имя файла журнала в папке данных (показывается в «Расширенных» настройках).
     static let fileName = "transcripts.json"
 
     /// Срок жизни результата async-задачи на сервере Nexara: после него
@@ -72,27 +111,30 @@ final class TranscriptHistoryStore: ObservableObject {
     @Published private(set) var records: [FileTranscriptRecord] = []
 
     private let fileURL: URL
+    private let bodies: URL
     /// Задачи добора результатов после перезапуска, по id записи —
     /// удаление записи отменяет её опрос.
     private var recoveryTasks: [UUID: Task<Void, Never>] = [:]
 
-    private init() {
-        let dir = AppDataFolder.currentURL
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent(Self.fileName)
+    /// Второй вызов принял бы идущую расшифровку за прерванную.
+    private var hasResumed = false
+
+    init(folder: URL) {
+        fileURL = folder.appendingPathComponent(Self.fileName)
+        bodies = folder.appendingPathComponent("transcripts", isDirectory: true)
+        try? FileManager.default.createDirectory(at: bodies, withIntermediateDirectories: true)
         load()
     }
+
+    func record(_ id: UUID) -> FileTranscriptRecord? { records.first { $0.id == id } }
 
     // MARK: - Жизненный цикл записи
 
     @discardableResult
     func addPending(fileName: String, provider: String) -> UUID {
         let record = FileTranscriptRecord(id: UUID(), fileName: fileName, date: Date(),
-                                          status: .inProgress, result: nil,
-                                          provider: provider, language: nil,
-                                          duration: nil, jobID: nil)
+                                          status: .inProgress, provider: provider)
         records.insert(record, at: 0)
-        trimToLimit()
         save()
         return record.id
     }
@@ -103,12 +145,24 @@ final class TranscriptHistoryStore: ObservableObject {
         update(id) { $0.jobID = jobID }
     }
 
-    func markDone(_ id: UUID, result: TranscriptResult) {
+    /// Сначала текст на диск, потом «готово» в списке: готовая запись без
+    /// текста появиться не может.
+    func markDone(_ id: UUID, result: TranscriptResult, audioFileName: String? = nil) async {
+        let stored = StoredTranscript(result)
+        let url = bodyURL(id)
+        let written = await Task.detached(priority: .userInitiated) { Self.write(stored, to: url) }.value
+        guard record(id) != nil else {      // удалили, пока писали
+            try? FileManager.default.removeItem(at: url)
+            if let audioFileName { AudioStore.files.removeFile(named: audioFileName) }
+            return
+        }
+        guard written else { return markError(id, message: L("files.error.save")) }
         update(id) {
             $0.status = .done
-            $0.result = StoredTranscript(result)
             $0.language = result.language
-            $0.duration = result.duration
+            $0.duration = result.duration ?? result.rawSegments.last?.end
+            $0.speakers = stored.speakers
+            $0.audioFileName = audioFileName
         }
     }
 
@@ -116,39 +170,55 @@ final class TranscriptHistoryStore: ObservableObject {
         update(id) { $0.status = .error(message) }
     }
 
-    /// Отмена осмысленна только для выполняющейся записи: готовую/ошибочную
-    /// не трогаем (гонка «задача завершилась в момент отмены»).
-    func markCancelled(_ id: UUID) {
-        update(id) {
-            guard $0.status == .inProgress else { return }
-            $0.status = .cancelled
-        }
-    }
-
+    /// Запись уходит вместе с текстом и звуком.
     func delete(_ id: UUID) {
         recoveryTasks[id]?.cancel()
         recoveryTasks[id] = nil
+        if let audio = record(id)?.audioFileName { AudioStore.files.removeFile(named: audio) }
+        try? FileManager.default.removeItem(at: bodyURL(id))
         records.removeAll { $0.id == id }
         save()
     }
 
-    /// Завершённые записи (done/error/cancelled) старше срока — удалить.
-    /// Выполняющиеся не трогаем: их судьбу решает recovery/опрос.
-    func prune(olderThanHours hours: Int) {
-        let cutoff = Date().addingTimeInterval(-Double(hours) * 3_600)
-        let before = records.count
-        records.removeAll { $0.date < cutoff && $0.status != .inProgress }
-        if records.count != before { save() }
+    // MARK: - Содержимое и правки
+
+    func transcript(_ id: UUID) async -> StoredTranscript? {
+        let url = bodyURL(id)
+        return await Task.detached(priority: .userInitiated) {
+            (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(StoredTranscript.self, from: $0) }
+        }.value
+    }
+
+    func audioURL(_ id: UUID) -> URL? {
+        record(id)?.audioFileName.flatMap(AudioStore.files.url(forFileName:))
+    }
+
+    /// Пустое имя возвращает имя файла.
+    func rename(_ id: UUID, to title: String) {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        update(id) { $0.title = title.isEmpty ? nil : title }
+    }
+
+    /// Пустое имя возвращает «Спикер N».
+    func renameSpeaker(_ raw: String, in id: UUID, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        update(id) {
+            var names = $0.speakerNames ?? [:]
+            names[raw] = name.isEmpty ? nil : name
+            $0.speakerNames = names.isEmpty ? nil : names
+        }
     }
 
     // MARK: - Восстановление после перезапуска
 
-    /// Добор незавершённых задач; один вызов на старте (AppDelegate).
+    /// Добор незавершённых задач; один вызов на старте (`DOKAApp`).
     /// Sync-записи без jobID безнадёжны — запрос умер вместе с процессом;
     /// async-задачи старше 12 ч истекли на сервере; остальные опрашиваются
     /// в фоне, результат попадает только в стор (фаза контроллера остаётся
     /// idle — пользователь открывает запись из списка).
     func resumePendingJobs() {
+        guard !hasResumed else { return }
+        hasResumed = true
         let pending = records.filter { $0.status == .inProgress }
         guard !pending.isEmpty else { return }
 
@@ -202,7 +272,7 @@ final class TranscriptHistoryStore: ObservableObject {
                             jobID: item.jobID, apiKey: apiKey, config: config,
                             detail: .server, deadline: item.deadline)
                         guard !Task.isCancelled else { return }
-                        self?.markDone(item.id, result: result)
+                        await self?.markDone(item.id, result: result)
                     } catch {
                         guard !Task.isCancelled else { return }
                         let message = (error as? LocalizedError)?.errorDescription
@@ -225,26 +295,32 @@ final class TranscriptHistoryStore: ObservableObject {
         save()
     }
 
-    /// Вытеснение за лимит: с конца, пропуская выполняющиеся записи.
-    private func trimToLimit() {
-        var excess = records.count - Self.limit
-        guard excess > 0 else { return }
-        for index in stride(from: records.count - 1, through: 0, by: -1) where excess > 0 {
-            if records[index].status != .inProgress {
-                records.remove(at: index)
-                excess -= 1
-            }
-        }
-    }
+    private func bodyURL(_ id: UUID) -> URL { bodies.appendingPathComponent("\(id.uuidString).json") }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode([FileTranscriptRecord].self, from: data) else { return }
+        guard let data = try? Data(contentsOf: fileURL) else { return }
+        guard var decoded = try? JSONDecoder().decode([FileTranscriptRecord].self, from: data) else {
+            // Нечитаемый журнал откладываем, иначе первая же запись его сотрёт.
+            let broken = fileURL.deletingPathExtension().appendingPathExtension("broken.json")
+            try? FileManager.default.removeItem(at: broken)
+            try? FileManager.default.moveItem(at: fileURL, to: broken)
+            return
+        }
+        var moved = false
+        for index in decoded.indices {
+            guard let stored = decoded[index].result, Self.write(stored, to: bodyURL(decoded[index].id)) else { continue }
+            decoded[index].speakers = stored.speakers
+            decoded[index].result = nil
+            moved = true
+        }
         records = decoded
+        if moved { save() }
     }
 
-    private func save() {
-        guard let data = try? JSONEncoder().encode(records) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+    private func save() { _ = Self.write(records, to: fileURL) }
+
+    nonisolated private static func write(_ value: some Encodable, to url: URL) -> Bool {
+        guard let data = try? JSONEncoder().encode(value) else { return false }
+        return (try? data.write(to: url, options: .atomic)) != nil
     }
 }

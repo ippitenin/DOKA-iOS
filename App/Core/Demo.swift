@@ -6,7 +6,8 @@ import Foundation
 /// записей и микрофона не касается.
 ///
 /// - `DOKA_DEMO_DATA`: `empty`, `few` (пять диктовок за сегодня), `many`;
-/// - `DOKA_DEMO_STATE`: `recording`, `transcribing`, `error` сразу при запуске;
+/// - `DOKA_DEMO_STATE`: `recording`, `transcribing`, `error` сразу при запуске,
+///   `file`: на странице «Файлы» уже выбран файл, `record`: открыта первая запись;
 /// - `DOKA_DEMO_RESULT`: `error`, если нарисованная диктовка должна сорваться.
 enum Demo {
     private static let environment = ProcessInfo.processInfo.environment
@@ -26,11 +27,74 @@ enum Demo {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         write(records, to: folder.appendingPathComponent("history.json"))
         write(stats, to: folder.appendingPathComponent("stats.json"))
+        write(transcripts(in: folder), to: folder.appendingPathComponent("transcripts.json"))
         return folder
     }()
 
     private static func write(_ value: some Encodable, to url: URL) {
         try? JSONEncoder().encode(value).write(to: url)
+    }
+
+    // MARK: - Расшифровки файлов
+
+    /// Файла нет на диске, расшифровка рисуется.
+    static let file = URL(fileURLWithPath: russian ? "/Созвон с командой мобильного приложения 29 декабря.m4a"
+        : "/Mobile app team call on December 29.m4a")
+
+    /// Беседа минут на пять, слова идут ровно.
+    static var transcript: StoredTranscript { conversation(speakers: 0) }
+
+    private static func conversation(speakers: Int) -> StoredTranscript {
+        var words: [TranscriptWord] = []
+        var segments: [TranscriptSegment] = []
+        for turn in 0..<24 {
+            let text = phrases[(turn * 3 + 1) % phrases.count]
+            let start = (words.last?.end ?? 0) + 0.8
+            for word in text.split(separator: " ") {
+                let begin = max(start, (words.last?.end ?? 0) + 0.05)
+                words.append(TranscriptWord(text: String(word), start: begin, end: begin + 0.35))
+            }
+            segments.append(TranscriptSegment(speaker: speakers > 0 ? "speaker_\(turn % speakers)" : nil,
+                                              start: start, end: words[words.count - 1].end, text: text))
+        }
+        let whole = TranscriptSegment(speaker: nil, start: segments[0].start, end: segments[23].end,
+                                      text: segments.map(\.text).joined(separator: " "))
+        return StoredTranscript(TranscriptResult(fullText: whole.text, language: "ru", duration: whole.end, segments: [],
+                                                 rawSegments: speakers > 0 ? segments : [whole], words: words, llmOutput: nil))
+    }
+
+    /// Тишина вместо звука: плееру хватает, тестам не мешает.
+    static func audio(for id: UUID) -> String? {
+        audio(for: id, in: AppDataFolder.currentURL)
+    }
+
+    private static func audio(for id: UUID, in root: URL) -> String? {
+        let folder = root.appendingPathComponent("transcript-audio", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = "\(id.uuidString).wav"
+        let wav = WavWriter.silenceWav(duration: transcript.duration ?? 60)
+        return (try? wav.write(to: folder.appendingPathComponent(name))) == nil ? nil : name
+    }
+
+    /// Текст внутри журнала, как писали первые сборки: заодно проверяется перенос.
+    private static func transcripts(in root: URL) -> [FileTranscriptRecord] {
+        let names = russian ? ["Интервью с пользователем, вторая встреча про мобильное приложение и клавиатуру.m4a",
+                               "Лекция.mp3", "Обзор макетов.mov", "Старый созвон.m4a"]
+            : ["User interview, the second session about the mobile app and the keyboard.m4a", "Lecture.mp3", "Mockup review.mov", "Old call.m4a"]
+        let count = ["empty": 0, "few": 1][data ?? "many"] ?? names.count
+        return (0..<count).map { index in
+            let stored = conversation(speakers: index == 0 ? 2 : 0)
+            var record = FileTranscriptRecord(id: UUID(), fileName: names[index], date: Date().addingTimeInterval(-Double(index) * 90_000 - 600),
+                                              status: .done, provider: index == 0 ? "nexara" : "tinyasr")
+            if index == 3 {
+                record.status = .error(L("transcribe.async.interrupted"))
+            } else {
+                record.result = stored
+                record.duration = stored.duration
+                record.audioFileName = audio(for: record.id, in: root)
+            }
+            return record
+        }
     }
 
     // MARK: - Диктовки
