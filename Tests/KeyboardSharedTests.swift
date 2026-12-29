@@ -77,4 +77,37 @@ final class KeyboardSharedTests: XCTestCase {
         let long = String(repeating: "слово ", count: 30) + "конец"
         XCTAssertTrue(KeyboardText.ends(String(long.suffix(60)), with: long), "поле отдаёт только хвост")
     }
+
+    // MARK: - Убрать вставленное
+
+    private let field = UUID()
+    private func insertion(_ text: String, context: String?) -> KeyboardInsertion {
+        KeyboardInsertion(text: text, document: field, context: context)
+    }
+
+    func testInsertionStaysWhileNothingChanges() {
+        var inserted = insertion("Встречу перенесли.", context: "Привет! Встречу перенесли.")
+        XCTAssertTrue(inserted.isStillThere(document: field, context: "Привет! Встречу перенесли."))
+    }
+
+    /// Поле узнаёт о вставке с опозданием, а длинную показывает не целиком.
+    func testInsertionWaitsForTheField() {
+        var late = insertion("Да.", context: nil)
+        XCTAssertTrue(late.isStillThere(document: field, context: "Да."))
+        var long = insertion("Первая фраза. Вторая фраза.", context: "Вторая фраза.")
+        XCTAssertTrue(long.isStillThere(document: field, context: "Вторая фраза."))
+    }
+
+    func testInsertionIsGoneAfterTyping() {
+        var inserted = insertion("Да.", context: "Да.")
+        XCTAssertFalse(inserted.isStillThere(document: field, context: "Да. И"))
+        XCTAssertFalse(inserted.isStillThere(document: field, context: ""))
+    }
+
+    /// В другом поле тоже «Да.», стирать его нельзя.
+    func testInsertionBelongsToItsField() {
+        var inserted = insertion("Встречу перенесли. Да.", context: "Встречу перенесли. Да.")
+        XCTAssertFalse(inserted.isStillThere(document: UUID(), context: "Да."))
+        XCTAssertFalse(inserted.isStillThere(document: field, context: "Да."))
+    }
 }

@@ -16,6 +16,9 @@ final class TinyASREngine: SpeechEngine {
     let wantsSilenceRemoval = false
 
     private var runtime: TinyASRRuntime?
+    /// Отпущенная модель, которую ещё держит идущая расшифровка файла. Вторая
+    /// копия рядом с ней заняла бы память и те же ядра.
+    private weak var busyRuntime: TinyASRRuntime?
 
     var readiness: EngineReadiness {
         TinyASRFiles.bundled == nil ? .failed(L("error.engineNotReady")) : .ready
@@ -55,11 +58,18 @@ final class TinyASREngine: SpeechEngine {
         runtime = nil
     }
 
+    /// Какая копия модели в работе: двух быть не должно.
+    var modelIdentity: ObjectIdentifier? { (runtime ?? busyRuntime).map { ObjectIdentifier($0) } }
+
     private func loadedRuntime() throws -> TinyASRRuntime {
-        if let runtime { return runtime }
+        if let runtime = runtime ?? busyRuntime {
+            self.runtime = runtime
+            return runtime
+        }
         guard let files = TinyASRFiles.bundled else { throw EngineError.notReady(readiness) }
         let runtime = TinyASRRuntime(files: files)
         self.runtime = runtime
+        busyRuntime = runtime
         return runtime
     }
 }
@@ -312,7 +322,7 @@ private actor TinyASRRuntime {
         var bytes = [CChar](repeating: 0, count: 512)
 
         var error: EngineError {
-            NSLog("DOKA: tinyasr отказал: %@", String(cString: bytes))
+            systemLog("tinyasr отказал: %@", String(cString: bytes))
             return .notReady(.failed(L("error.engineNotReady")))
         }
     }

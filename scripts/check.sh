@@ -49,7 +49,9 @@ fi
 
 echo "3. Тесты"
 status=0
-run test-without-building -resultBundlePath "$RESULT" > "$LOG" 2>&1 || status=$?
+# Зависший тест падает через минуту и не держит остальные.
+run test-without-building -resultBundlePath "$RESULT" \
+  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 60 > "$LOG" 2>&1 || status=$?
 xcrun xcresulttool get test-results summary --path "$RESULT" | python3 -c '
 import json, sys
 s = json.load(sys.stdin)

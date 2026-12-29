@@ -140,6 +140,7 @@ final class TinyASREngineTests: XCTestCase {
         let long = try longFile(of: phrase)
         let engine = TinyASREngine()
         try await engine.prepare()
+        let model = try XCTUnwrap(engine.modelIdentity)
         let started = expectation(description: "файл пошёл")
         started.assertForOverFulfill = false
         var fileIsDone = false
@@ -148,8 +149,11 @@ final class TinyASREngineTests: XCTestCase {
             return try await engine.transcribeFile(wavURL: long, language: "ru") { _ in started.fulfill() }
         }
         await fulfillment(of: [started], timeout: 30)
+        // DOKA свернули и вернулись: модель у файла и у диктовки одна.
+        engine.release()
         let dictation = try await engine.transcribe(wavURL: phrase, language: "ru")
         XCTAssertFalse(fileIsDone, "диктовка ждала весь файл")
+        XCTAssertEqual(engine.modelIdentity, model, "загрузилась вторая копия модели")
         XCTAssertTrue(dictation.text.lowercased().contains("проверка связи"), dictation.text)
         let heard = try await file.value.words.filter { $0.text.lowercased().hasPrefix("провер") }.count
         XCTAssertGreaterThan(heard, 50, "диктовка испортила файл")

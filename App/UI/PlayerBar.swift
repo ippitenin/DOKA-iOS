@@ -8,6 +8,7 @@ struct PlayerBar: View {
     /// Длительность, пока файл не загружен.
     let fallbackDuration: TimeInterval
     @ObservedObject private var player = RecordingPlayer.shared
+    @EnvironmentObject private var dictation: DictationController
 
     private var isCurrent: Bool { player.currentRecordID == recordID }
     private var duration: TimeInterval { isCurrent && player.duration > 0 ? player.duration : fallbackDuration }
@@ -24,6 +25,8 @@ struct PlayerBar: View {
                     .background(DS.accent, in: Circle())
             }
             .buttonStyle(.plain)
+            // Посреди диктовки плеер отобрал бы у неё микрофон.
+            .disabled(dictation.state.isBusy)
             .accessibilityLabel(isPlaying ? L("player.pause") : L("player.play"))
             .accessibilityIdentifier("player.toggle")
 

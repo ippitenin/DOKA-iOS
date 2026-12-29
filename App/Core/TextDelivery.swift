@@ -31,7 +31,7 @@ enum TextDelivery {
         case .command:
             tellKeyboard(.text(text))
             Task {
-                try? await Task.sleep(for: .seconds(61))
+                try? await Task.sleep(for: .seconds(KeyboardMailbox.textLifetime + 1))
                 KeyboardMailbox.shared?.forgetStaleCommand()
             }
             return copy(text)

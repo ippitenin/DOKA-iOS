@@ -15,8 +15,9 @@ struct KeyboardMailbox {
     /// Просьба начать запись старше этого — от прошлой жизни: сигнал спящему
     /// приложению система отдаёт при пробуждении.
     static let requestLifetime: TimeInterval = 3
-    /// Ответ старше этого в чужую заметку не вставляем.
-    static let replyLifetime: TimeInterval = 300
+    /// Готовый текст ждёт клавиатуру минуту, потом он всплыл бы в чужой
+    /// переписке. Дальше он в истории и на кнопке «Последняя».
+    static let textLifetime: TimeInterval = 60
 
     /// Диктовка по команде «Диктовать». Клавиатура её не просила, но показывает
     /// и вставляет, если открыта или её сейчас откроют глобусом.
@@ -25,13 +26,12 @@ struct KeyboardMailbox {
         case text(String)
         case failure(String)
 
-        /// Дольше этого показанному верить нельзя: DOKA могли закрыть. Готовый
-        /// текст живёт минуту, иначе он всплыл бы в чужой переписке.
+        /// Дольше этого показанному верить нельзя: DOKA могли закрыть.
         var lifetime: TimeInterval {
             switch self {
             case .recording: return 600
             case .transcribing: return 30
-            case .text: return 60
+            case .text: return KeyboardMailbox.textLifetime
             case .failure: return 5
             }
         }
@@ -106,7 +106,7 @@ struct KeyboardMailbox {
     /// Ответ на последнюю просьбу. Отдаётся один раз.
     func takeReply() -> Reply? {
         guard let envelope: Envelope = read(replyURL) else { return nil }
-        guard now().timeIntervalSince(envelope.date) <= Self.replyLifetime else {
+        guard now().timeIntervalSince(envelope.date) <= Self.textLifetime else {
             remove(replyURL)
             return nil
         }

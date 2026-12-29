@@ -179,7 +179,7 @@ struct FileTranscriptionClient {
         }
         guard let decoded = try? JSONDecoder().decode(SubmitResponse.self, from: data),
               let jobID = decoded.jobID, !jobID.isEmpty else {
-            NSLog("DOKA: async-сабмит без job_id: \(Self.rawPreview(data))")
+            systemLog("async-сабмит без job_id: \(logPreview(data))")
             throw FileTranscriptionError.badResponse
         }
         return jobID
@@ -347,7 +347,7 @@ struct FileTranscriptionClient {
             throw FileTranscriptionError.rateLimited
         default:
             let bodyText = String(data: data, encoding: .utf8) ?? ""
-            NSLog("DOKA: файловая транскрипция HTTP \(http.statusCode): \(bodyText.prefix(500))")
+            systemLog("файловая транскрипция HTTP \(http.statusCode): \(bodyText.prefix(500))")
             throw FileTranscriptionError.server(http.statusCode)
         }
     }
@@ -423,7 +423,7 @@ struct FileTranscriptionClient {
            let transcription = envelope["transcription"] as? [String: Any] {
             let llmOutput = llmOutputString(envelope["llm_output"])
             if llmOutput == nil {
-                NSLog("DOKA: файловая транскрипция: анализ запрошен, llm_output пуст: \(Self.rawPreview(data))")
+                systemLog("файловая транскрипция: анализ запрошен, llm_output пуст: \(logPreview(data))")
             }
             guard let inner = try? JSONSerialization.data(withJSONObject: transcription) else {
                 throw FileTranscriptionError.badResponse
@@ -442,7 +442,7 @@ struct FileTranscriptionClient {
     static func decodeAsyncStatus(_ data: Data, detail: TimestampDetail) throws -> AsyncJobPoll {
         guard let envelope = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let status = envelope["status"] as? String else {
-            NSLog("DOKA: не удалось разобрать статус async-задачи: \(Self.rawPreview(data))")
+            systemLog("не удалось разобрать статус async-задачи: \(logPreview(data))")
             throw FileTranscriptionError.badResponse
         }
         switch status {
@@ -452,7 +452,7 @@ struct FileTranscriptionClient {
             guard let result = envelope["result"],
                   JSONSerialization.isValidJSONObject(result),
                   let inner = try? JSONSerialization.data(withJSONObject: result) else {
-                NSLog("DOKA: async-задача complete без result: \(Self.rawPreview(data))")
+                systemLog("async-задача complete без result: \(logPreview(data))")
                 throw FileTranscriptionError.badResponse
             }
             return .complete(try decode(inner, detail: detail))
@@ -462,7 +462,7 @@ struct FileTranscriptionClient {
             let message = llmOutputString(envelope["error"]) ?? L("error.badResponse")
             return .failed(message)
         default:
-            NSLog("DOKA: неизвестный статус async-задачи «\(status)»: \(Self.rawPreview(data))")
+            systemLog("неизвестный статус async-задачи «\(status)»: \(logPreview(data))")
             throw FileTranscriptionError.badResponse
         }
     }
@@ -493,7 +493,7 @@ struct FileTranscriptionClient {
                                       detail: TimestampDetail,
                                       llmOutput: String?) throws -> TranscriptResult {
         guard let decoded = try? JSONDecoder().decode(VerboseResponse.self, from: data) else {
-            NSLog("DOKA: не удалось разобрать ответ файловой транскрипции: \(String(data: data, encoding: .utf8)?.prefix(300) ?? "<бинарные данные>")")
+            systemLog("не удалось разобрать ответ файловой транскрипции: \(logPreview(data))")
             throw FileTranscriptionError.badResponse
         }
 
@@ -516,9 +516,9 @@ struct FileTranscriptionClient {
         // Диагностика деградаций сервера: ответ разобрался, но формой не тот.
         // Без этого сбой Nexara выглядит как «молчаливые» нули в интерфейсе.
         if segments.isEmpty && !topText.isEmpty {
-            NSLog("DOKA: файловая транскрипция: ответ без сегментов: \(Self.rawPreview(data))")
+            systemLog("файловая транскрипция: ответ без сегментов: \(logPreview(data))")
         } else if !segments.isEmpty && segments.allSatisfy({ $0.start == 0 && $0.end == 0 }) {
-            NSLog("DOKA: файловая транскрипция: сегменты без тайм-кодов: \(Self.rawPreview(data))")
+            systemLog("файловая транскрипция: сегменты без тайм-кодов: \(logPreview(data))")
         }
 
         // Пословные тайм-коды: чистим мусор; по ним withDetail режет длинные

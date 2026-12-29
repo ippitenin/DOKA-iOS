@@ -37,7 +37,7 @@ final class SetupStatus: ObservableObject {
     func refresh() {
         microphone = AVAudioApplication.shared.recordPermission
         #if DEBUG
-        if Demo.isOn { microphone = .granted }
+        if Demo.isOn || VoiceFile.url != nil { microphone = .granted }
         #endif
         let isAdded = Self.isKeyboardAdded(Bundle.main.bundleIdentifier ?? "",
                                            enabled: UserDefaults.standard.stringArray(forKey: "AppleKeyboards") ?? [])

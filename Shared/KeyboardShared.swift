@@ -65,5 +65,31 @@ enum KeyboardText {
         return context.hasSuffix(text) || (context.count >= visibleTail && text.hasSuffix(context))
     }
 
-    private static let visibleTail = 40
+    fileprivate static let visibleTail = 40
+}
+
+/// Последняя вставка. Убрать её можно, только пока поле и место курсора прежние:
+/// иначе клавиатура стирала бы чужой текст с похожим концом.
+struct KeyboardInsertion: Equatable {
+    let text: String
+    private let document: UUID
+    /// Что стояло перед курсором сразу после вставки. Поле узнаёт о ней не
+    /// мгновенно, поэтому запоминаем первый подходящий вид.
+    private var context: String?
+
+    init(text: String, document: UUID, context: String?) {
+        self.text = text
+        self.document = document
+        _ = isStillThere(document: document, context: context)
+    }
+
+    /// На месте ли вставка. Поле отдаёт не весь текст, а только хвост, поэтому
+    /// длинную сверяем по видимой части.
+    mutating func isStillThere(document: UUID, context now: String?) -> Bool {
+        guard document == self.document, let now, !now.isEmpty else { return false }
+        if let context { return now == context }
+        guard now.hasSuffix(text) || text.hasSuffix(now) else { return false }
+        context = now
+        return true
+    }
 }

@@ -39,7 +39,7 @@ final class FileTranscriptionModel: ObservableObject {
 
     private let store = TranscriptHistoryStore.shared
     private var task: Task<Void, Never>?
-    private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+    private var background: BackgroundTime?
 
     private init() {
         let preferred = SettingsStore.shared.language
@@ -220,17 +220,8 @@ final class FileTranscriptionModel: ObservableObject {
     /// около полуминуты. Дальше счёт замирает и продолжается при возвращении.
     private func holdScreen(_ isOn: Bool) {
         UIApplication.shared.isIdleTimerDisabled = isOn
-        if isOn {
-            backgroundTask = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackgroundTask() }
-        } else {
-            endBackgroundTask()
-        }
-    }
-
-    private func endBackgroundTask() {
-        guard backgroundTask != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(backgroundTask)
-        backgroundTask = .invalid
+        background?.end()
+        background = isOn ? BackgroundTime("file") : nil
     }
 
     #if DEBUG

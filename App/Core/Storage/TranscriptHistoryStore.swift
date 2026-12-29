@@ -98,7 +98,7 @@ struct FileTranscriptRecord: Codable, Identifiable, Equatable {
 final class TranscriptHistoryStore: ObservableObject {
     static let shared: TranscriptHistoryStore = {
         let store = TranscriptHistoryStore(folder: AppDataFolder.currentURL)
-        AudioStore.files.pruneOrphans(keeping: Set(store.records.compactMap(\.audioFileName)))
+        if store.knowsAllAudio { AudioStore.files.pruneOrphans(keeping: Set(store.records.compactMap(\.audioFileName))) }
         return store
     }()
 
@@ -110,7 +110,7 @@ final class TranscriptHistoryStore: ObservableObject {
 
     @Published private(set) var records: [FileTranscriptRecord] = []
 
-    private let fileURL: URL
+    private let journal: JSONFile
     private let bodies: URL
     /// Задачи добора результатов после перезапуска, по id записи —
     /// удаление записи отменяет её опрос.
@@ -120,11 +120,14 @@ final class TranscriptHistoryStore: ObservableObject {
     private var hasResumed = false
 
     init(folder: URL) {
-        fileURL = folder.appendingPathComponent(Self.fileName)
+        journal = JSONFile(url: folder.appendingPathComponent(Self.fileName))
         bodies = folder.appendingPathComponent("transcripts", isDirectory: true)
         try? FileManager.default.createDirectory(at: bodies, withIntermediateDirectories: true)
         load()
     }
+
+    /// Можно ли удалять звук, которого нет в списке.
+    var knowsAllAudio: Bool { !journal.hasBrokenCopy }
 
     func record(_ id: UUID) -> FileTranscriptRecord? { records.first { $0.id == id } }
 
@@ -149,10 +152,10 @@ final class TranscriptHistoryStore: ObservableObject {
     /// текста появиться не может.
     func markDone(_ id: UUID, result: TranscriptResult, audioFileName: String? = nil) async {
         let stored = StoredTranscript(result)
-        let url = bodyURL(id)
-        let written = await Task.detached(priority: .userInitiated) { Self.write(stored, to: url) }.value
+        let file = body(id)
+        let written = await Task.detached(priority: .userInitiated) { file.write(stored) }.value
         guard record(id) != nil else {      // удалили, пока писали
-            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: file.url)
             if let audioFileName { AudioStore.files.removeFile(named: audioFileName) }
             return
         }
@@ -175,7 +178,7 @@ final class TranscriptHistoryStore: ObservableObject {
         recoveryTasks[id]?.cancel()
         recoveryTasks[id] = nil
         if let audio = record(id)?.audioFileName { AudioStore.files.removeFile(named: audio) }
-        try? FileManager.default.removeItem(at: bodyURL(id))
+        try? FileManager.default.removeItem(at: body(id).url)
         records.removeAll { $0.id == id }
         save()
     }
@@ -183,10 +186,8 @@ final class TranscriptHistoryStore: ObservableObject {
     // MARK: - Содержимое и правки
 
     func transcript(_ id: UUID) async -> StoredTranscript? {
-        let url = bodyURL(id)
-        return await Task.detached(priority: .userInitiated) {
-            (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(StoredTranscript.self, from: $0) }
-        }.value
+        let file = body(id)
+        return await Task.detached(priority: .userInitiated) { file.read(StoredTranscript.self) }.value
     }
 
     func audioURL(_ id: UUID) -> URL? {
@@ -295,20 +296,13 @@ final class TranscriptHistoryStore: ObservableObject {
         save()
     }
 
-    private func bodyURL(_ id: UUID) -> URL { bodies.appendingPathComponent("\(id.uuidString).json") }
+    private func body(_ id: UUID) -> JSONFile { JSONFile(url: bodies.appendingPathComponent("\(id.uuidString).json")) }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL) else { return }
-        guard var decoded = try? JSONDecoder().decode([FileTranscriptRecord].self, from: data) else {
-            // Нечитаемый журнал откладываем, иначе первая же запись его сотрёт.
-            let broken = fileURL.deletingPathExtension().appendingPathExtension("broken.json")
-            try? FileManager.default.removeItem(at: broken)
-            try? FileManager.default.moveItem(at: fileURL, to: broken)
-            return
-        }
+        guard var decoded = journal.read([FileTranscriptRecord].self) else { return }
         var moved = false
         for index in decoded.indices {
-            guard let stored = decoded[index].result, Self.write(stored, to: bodyURL(decoded[index].id)) else { continue }
+            guard let stored = decoded[index].result, body(decoded[index].id).write(stored) else { continue }
             decoded[index].speakers = stored.speakers
             decoded[index].result = nil
             moved = true
@@ -317,10 +311,5 @@ final class TranscriptHistoryStore: ObservableObject {
         if moved { save() }
     }
 
-    private func save() { _ = Self.write(records, to: fileURL) }
-
-    nonisolated private static func write(_ value: some Encodable, to url: URL) -> Bool {
-        guard let data = try? JSONEncoder().encode(value) else { return false }
-        return (try? data.write(to: url, options: .atomic)) != nil
-    }
+    private func save() { journal.write(records) }
 }

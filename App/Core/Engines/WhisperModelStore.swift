@@ -64,10 +64,11 @@ final class WhisperModelStore: ObservableObject {
 
     // MARK: - Скачивание
 
-    func download() {
-        guard downloadTask == nil else { return }
+    /// Возвращается, когда загрузка кончилась, чем бы она ни кончилась.
+    func download() async {
+        if let downloadTask { return await downloadTask.value }
         state = .downloading(0)
-        downloadTask = Task { [weak self] in
+        let task = Task { [weak self] in
             do {
                 _ = try await WhisperKit.download(
                     variant: Self.variant,
@@ -89,13 +90,15 @@ final class WhisperModelStore: ObservableObject {
                     self?.removePartial()
                     await MainActor.run { self?.state = .notDownloaded }
                 } else {
-                    NSLog("DOKA: скачивание модели не удалось: \(error.localizedDescription)")
+                    systemLog("скачивание модели не удалось: \(error.localizedDescription)")
                     self?.removePartial()
                     await MainActor.run { self?.state = .failed(error.localizedDescription) }
                 }
             }
             await MainActor.run { self?.downloadTask = nil }
         }
+        downloadTask = task
+        await task.value
     }
 
     func cancelDownload() {

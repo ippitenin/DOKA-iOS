@@ -20,25 +20,54 @@ final class AudioSessionController {
     var onRouteLost: (() -> Void)?
     /// Прерывание закончилось: микрофон снова можно попросить.
     var onInterruptionEnded: (() -> Void)?
-    /// Аудиослужбы перезапустились — движок и сессия невалидны, всё пересоздавать.
-    var onMediaServicesReset: (() -> Void)?
+
+    /// Зачем сессия нужна. Нужной она бывает сразу для нескольких дел, и
+    /// отпускать её можно, только когда закончились все.
+    enum Use { case standby, recording, playback }
 
     private let session = AVAudioSession.sharedInstance()
     private var observing = false
-    /// Сессией владеет дежурство: между диктовками её не отпускаем.
-    private var heldByStandby = false
+    private var uses: Set<Use> = []
 
     private init() {}
 
-    var currentInputName: String? {
-        session.currentRoute.inputs.first?.portName
+    func activate(for use: Use) throws {
+        startObservingIfNeeded()
+        switch use {
+        case .recording: try activateForRecording()
+        case .standby: try activateForStandby()
+        case .playback:
+            try session.setCategory(.playback, mode: .spokenAudio)
+            try session.setActive(true)
+        }
+        uses.insert(use)
     }
 
-    /// Есть ли вообще вход: во время звонка микрофон недоступен.
-    var isInputAvailable: Bool { session.isInputAvailable }
+    /// Сессия уже работает на дежурстве, и ею пользуется ещё кто-то.
+    func hold(_ use: Use) { uses.insert(use) }
 
-    func activateForRecording() throws {
-        startObservingIfNeeded()
+    func release(_ use: Use) {
+        uses.remove(use)
+        guard uses.isEmpty else { return }
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    /// Прослушивание записи. На дежурстве сессия уже умеет играть, менять её
+    /// нельзя: слетел бы микрофон клавиатуры. Посреди диктовки плеер молчит:
+    /// он отобрал бы у неё вход.
+    func beginPlayback() -> Bool {
+        guard !uses.contains(.recording) else { return false }
+        if uses.contains(.standby) {
+            hold(.playback)
+            return true
+        }
+        do { try activate(for: .playback) } catch {
+            DebugLog.write("звук записи не включился: \(error as NSError)")
+        }
+        return true
+    }
+
+    private func activateForRecording() throws {
         // .measurement — сырой сигнал без автоусиления: распознаванию так лучше.
         try session.setCategory(
             .playAndRecord,
@@ -54,8 +83,7 @@ final class AudioSessionController {
     /// Сессия дежурства. В отличие от диктовки, она живёт часами, поэтому чужую
     /// музыку не приглушает и не переводит наушники в телефонный режим: пишем
     /// с микрофона телефона, звук остаётся в наушниках.
-    func activateForStandby() throws {
-        startObservingIfNeeded()
+    private func activateForStandby() throws {
         try session.setCategory(
             .playAndRecord,
             mode: .default,
@@ -63,19 +91,6 @@ final class AudioSessionController {
         )
         allowHaptics()
         try session.setActive(true)
-        heldByStandby = true
-    }
-
-    /// Прослушивание записи. На дежурстве сессия уже умеет играть, менять её
-    /// нельзя: слетел бы микрофон клавиатуры.
-    func activateForPlayback() {
-        guard !heldByStandby else { return }
-        do {
-            try session.setCategory(.playback, mode: .spokenAudio)
-            try session.setActive(true)
-        } catch {
-            DebugLog.write("звук записи не включился: \(error as NSError)")
-        }
     }
 
     /// При включённом микрофоне iOS глушит вибрацию и сигналы приложения, а на
@@ -85,17 +100,6 @@ final class AudioSessionController {
         do { try session.setAllowHapticsAndSystemSoundsDuringRecording(true) } catch {
             DebugLog.write("отдачу при записи не разрешили: \(error as NSError)")
         }
-    }
-
-    /// Отпускает сессию, если её не держит дежурство.
-    func deactivateIfPossible() {
-        guard !heldByStandby else { return }
-        try? session.setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    func releaseStandby() {
-        heldByStandby = false
-        deactivateIfPossible()
     }
 
     private func startObservingIfNeeded() {
@@ -122,11 +126,6 @@ final class AudioSessionController {
             default:
                 break
             }
-        }
-
-        center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification,
-                           object: session, queue: .main) { [weak self] _ in
-            self?.onMediaServicesReset?()
         }
     }
 }

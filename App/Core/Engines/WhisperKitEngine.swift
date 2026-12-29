@@ -29,10 +29,8 @@ final class WhisperKitEngine: SpeechEngine {
     }
 
     func prepare() async throws {
-        guard WhisperModelStore.modelExists else {
-            store.download()
-            throw EngineError.notReady(readiness)
-        }
+        if !WhisperModelStore.modelExists { await store.download() }
+        guard WhisperModelStore.modelExists else { throw EngineError.notReady(readiness) }
         guard whisperKit == nil else { return }
         #if targetEnvironment(simulator)
         // Модели WhisperKit скомпилированы под устройство: в симуляторе

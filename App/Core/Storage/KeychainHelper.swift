@@ -61,7 +61,7 @@ enum KeychainHelper {
             status = SecItemAdd(add as CFDictionary, nil)
         }
         if status != errSecSuccess {
-            NSLog("DOKA: ошибка Keychain при сохранении ключа: \(status)")
+            systemLog("ошибка Keychain при сохранении ключа: \(status)")
         }
         return status == errSecSuccess
     }

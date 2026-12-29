@@ -33,13 +33,14 @@ final class HistoryStore: ObservableObject {
     private static let limit = 200
 
     @Published private(set) var records: [TranscriptionRecord] = []
+    /// Тексты удалены и нигде больше не должны всплыть. nil: удалено всё.
+    var onForget: ((_ texts: Set<String>?) -> Void)?
 
-    private let fileURL: URL
+    private let journal: JSONFile
 
-    private init() {
-        let dir = AppDataFolder.currentURL
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("history.json")
+    init(folder: URL = AppDataFolder.currentURL) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        journal = JSONFile(url: folder.appendingPathComponent("history.json"))
         load()
     }
 
@@ -70,7 +71,7 @@ final class HistoryStore: ObservableObject {
     }
 
     func delete(_ record: TranscriptionRecord) {
-        forgetInKeyboard([record])
+        forget([record.text])
         records.removeAll { $0.id == record.id }
         if let name = record.audioFileName { AudioStore.shared.removeFile(named: name) }
         save()
@@ -79,21 +80,23 @@ final class HistoryStore: ObservableObject {
     /// Пакетное удаление (мультивыбор): один проход, одно сохранение.
     func delete(_ ids: Set<UUID>) {
         guard !ids.isEmpty else { return }
-        forgetInKeyboard(records.filter { ids.contains($0.id) })
+        forget(Set(records.filter { ids.contains($0.id) }.map(\.text)))
         let names = records.filter { ids.contains($0.id) }.compactMap(\.audioFileName)
         records.removeAll { ids.contains($0.id) }
         if !names.isEmpty { AudioStore.shared.removeFiles(named: names) }
         save()
     }
 
-    /// Удалённая диктовка не должна всплыть в кнопке «Последняя».
-    private func forgetInKeyboard(_ removed: [TranscriptionRecord]) {
-        guard let last = KeyboardShared.shared?.lastText, removed.contains(where: { $0.text == last }) else { return }
+    /// Удалённая диктовка не должна всплыть ни на главной, ни в клавиатуре на
+    /// кнопке «Последняя».
+    private func forget(_ texts: Set<String>?) {
+        onForget?(texts)
+        guard let last = KeyboardShared.shared?.lastText, texts?.contains(last) ?? true else { return }
         KeyboardShared.shared?.lastText = nil
     }
 
     func clear() {
-        KeyboardShared.shared?.lastText = nil
+        forget(nil)
         let names = records.compactMap(\.audioFileName)
         records.removeAll()
         if !names.isEmpty { AudioStore.shared.removeFiles(named: names) }
@@ -109,16 +112,13 @@ final class HistoryStore: ObservableObject {
     }
 
     private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode([TranscriptionRecord].self, from: data) else { return }
+        guard let decoded = journal.read([TranscriptionRecord].self) else { return }
         records = decoded
+        guard !journal.hasBrokenCopy else { return }
         // Подчистить аудио, осиротевшее после крашей между кодированием и сохранением json.
         let keep = Set(decoded.compactMap(\.audioFileName))
         Task.detached { AudioStore.shared.pruneOrphans(keeping: keep) }
     }
 
-    private func save() {
-        guard let data = try? JSONEncoder().encode(records) else { return }
-        try? data.write(to: fileURL, options: .atomic)
-    }
+    private func save() { journal.write(records) }
 }

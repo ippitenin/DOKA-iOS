@@ -27,7 +27,7 @@ final class WavWriter {
             try handle.write(contentsOf: data)
             dataBytes += data.count
         } catch {
-            NSLog("DOKA: ошибка записи WAV: \(error.localizedDescription)")
+            systemLog("ошибка записи WAV: \(error.localizedDescription)")
         }
     }
 

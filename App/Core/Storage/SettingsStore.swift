@@ -50,7 +50,7 @@ final class SettingsStore: ObservableObject {
         static let saveHistory = "saveHistory"
     }
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     /// Активный движок распознавания.
     @Published var engineID: SpeechEngineID {
@@ -142,7 +142,11 @@ final class SettingsStore: ObservableObject {
     }
 
     @Published var saveHistory: Bool {
-        didSet { defaults.set(saveHistory, forKey: Keys.saveHistory) }
+        didSet {
+            defaults.set(saveHistory, forKey: Keys.saveHistory)
+            // Клавиатуре остался бы текст, который больше не обновляется.
+            if !saveHistory { KeyboardShared.shared?.lastText = nil }
+        }
     }
 
     /// Желание дежурить для клавиатуры. Сам микрофон держит `StandbyController`.
@@ -158,7 +162,13 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(stopsOnPause, forKey: Keys.stopsOnPause) }
     }
 
-    private init() {
+    init(defaults: UserDefaults? = nil) {
+        #if DEBUG
+        let defaults = defaults ?? Demo.defaults ?? .standard
+        #else
+        let defaults = defaults ?? .standard
+        #endif
+        self.defaults = defaults
         // tinyasr по умолчанию: единственный движок, который понимает русский
         // сразу после установки, без сети, ключа и загрузок.
         engineID = defaults.string(forKey: Keys.engineID).flatMap(SpeechEngineID.init) ?? .tinyASR

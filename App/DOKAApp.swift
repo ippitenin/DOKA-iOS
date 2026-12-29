@@ -4,6 +4,7 @@ import SwiftUI
 struct DOKAApp: App {
     @StateObject private var settings = SettingsStore.shared
     @StateObject private var dictation = DictationController.shared
+    @StateObject private var engine = ActiveEngine.shared
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -16,16 +17,14 @@ struct DOKAApp: App {
             RootView()
                 .environmentObject(settings)
                 .environmentObject(dictation)
+                .environmentObject(engine)
                 .environmentObject(dictation.standby)
                 .tint(DS.accentText)
                 .task {
                     resumeStandbyIfWanted()
                     TranscriptHistoryStore.shared.resumePendingJobs()
-                    await dictation.prepareActiveEngine()
                 }
-                .onChange(of: settings.engineID) { _, _ in
-                    Task { await dictation.prepareActiveEngine() }
-                }
+                .onChange(of: settings.engineID) { _, _ in Task { await engine.prepare() } }
                 .onOpenURL { url in handle(url) }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -36,6 +35,9 @@ struct DOKAApp: App {
                 TextDelivery.retryCopy()
                 if let days = settings.audioRetention.days { HistoryStore.shared.pruneAudio(olderThan: days) }
                 resumeStandbyIfWanted()
+                // В фоне движок могли отпустить, без подготовки первая
+                // диктовка после возвращения сорвалась бы.
+                Task { await engine.prepare() }
             case .background where !dictation.standby.isActive:
                 // Уход в фон без дежурства — отпускаем движки: на телефоне
                 // память отбирают жёстче, чем на Mac.
@@ -53,9 +55,8 @@ struct DOKAApp: App {
     }
 
     /// Внешнее управление: `doka://dictate` начинает или заканчивает диктовку,
-    /// `doka://stop` — только заканчивает, `doka://standby` включает дежурство,
-    /// его зовёт клавиатура. Пригодно для «Ярлыков» и кнопки
-    /// действия, а в отладочной сборке — ещё и для проверки из скрипта.
+    /// `doka://stop` только заканчивает, `doka://standby` включает дежурство, его
+    /// зовёт клавиатура. В отладочной сборке есть ещё проверки из скрипта.
     private func handle(_ url: URL) {
         switch url.host {
         case "dictate":
@@ -68,14 +69,9 @@ struct DOKAApp: App {
         case "selftest":
             let phrase = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "text" })?.value
-                ?? "Проверка связи, раз два три"
-            Task {
-                let result = await SelfTest.run(engineID: settings.engineID, phrase: phrase)
-                NSLog("[DOKA.selftest] %@", result)
-                dictation.reportSelfTest(result)
-            }
+            Task { await dictation.selfTest(phrase: phrase ?? SelfTest.phrase) }
         case "bench":
-            Task { dictation.reportSelfTest(await SelfTest.bench(engineID: settings.engineID)) }
+            Task { await dictation.bench() }
         #endif
         default:
             break

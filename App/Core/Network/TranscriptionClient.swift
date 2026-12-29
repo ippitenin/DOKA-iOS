@@ -95,12 +95,12 @@ struct TranscriptionClient {
             throw ClientError.rateLimited
         default:
             let bodyText = String(data: data, encoding: .utf8) ?? ""
-            NSLog("DOKA: сервис распознавания HTTP \(http.statusCode): \(bodyText.prefix(500))")
+            systemLog("сервис распознавания HTTP \(http.statusCode): \(bodyText.prefix(500))")
             throw ClientError.server(http.statusCode)
         }
 
         guard let decoded = try? JSONDecoder().decode(TranscriptionResponse.self, from: data) else {
-            NSLog("DOKA: не удалось разобрать ответ сервиса: \(String(data: data, encoding: .utf8)?.prefix(300) ?? "<бинарные данные>")")
+            systemLog("не удалось разобрать ответ сервиса: \(logPreview(data))")
             throw ClientError.badResponse
         }
         let text = decoded.text.trimmingCharacters(in: .whitespacesAndNewlines)

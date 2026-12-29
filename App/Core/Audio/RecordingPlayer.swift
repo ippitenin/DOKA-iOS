@@ -59,7 +59,7 @@ final class RecordingPlayer: NSObject, ObservableObject {
 
     func play() {
         guard let player else { return }
-        AudioSessionController.shared.activateForPlayback()
+        guard AudioSessionController.shared.beginPlayback() else { return Haptics.play(.error) }
         player.play()
         isPlaying = true
         startTicker()
@@ -95,7 +95,7 @@ final class RecordingPlayer: NSObject, ObservableObject {
         currentRecordID = nil
         currentTime = 0
         duration = 0
-        AudioSessionController.shared.deactivateIfPossible()
+        AudioSessionController.shared.release(.playback)
     }
 
     /// Остановить, только если загружена именно эта запись.
@@ -141,6 +141,7 @@ extension RecordingPlayer: AVAudioPlayerDelegate {
             self.isPlaying = false
             self.currentTime = 0
             self.stopTicker()
+            AudioSessionController.shared.release(.playback)
         }
     }
 }

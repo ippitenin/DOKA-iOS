@@ -60,7 +60,7 @@ final class StatsStore: ObservableObject {
 
     @Published private(set) var snapshot = StatsSnapshot()
 
-    private let fileURL: URL
+    private let file: JSONFile
 
     /// Формат ключа суток — фиксированный, не зависит от локали пользователя.
     private static let dayFormatter: DateFormatter = {
@@ -74,7 +74,7 @@ final class StatsStore: ObservableObject {
     private init() {
         let dir = AppDataFolder.currentURL
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        fileURL = dir.appendingPathComponent("stats.json")
+        file = JSONFile(url: dir.appendingPathComponent("stats.json"))
         load()
         seedFromHistoryIfNeeded()
     }
@@ -152,14 +152,7 @@ final class StatsStore: ObservableObject {
 
     // MARK: - Файл
 
-    private func load() {
-        guard let data = try? Data(contentsOf: fileURL),
-              let decoded = try? JSONDecoder().decode(StatsSnapshot.self, from: data) else { return }
-        snapshot = decoded
-    }
+    private func load() { snapshot = file.read() ?? StatsSnapshot() }
 
-    private func save() {
-        guard let data = try? JSONEncoder().encode(snapshot) else { return }
-        try? data.write(to: fileURL, options: .atomic)
-    }
+    private func save() { file.write(snapshot) }
 }

@@ -53,6 +53,10 @@ final class TranscriptHistoryStoreTests: XCTestCase {
         XCTAssertTrue(store.records.isEmpty)
         store.addPending(fileName: "а.m4a", provider: "tinyasr")
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("transcripts.broken.json"), encoding: .utf8), "{")
+        // О звуке прежних записей знал только он, чистить папку рано и после
+        // перезапуска.
+        XCTAssertFalse(store.knowsAllAudio)
+        XCTAssertFalse(TranscriptHistoryStore(folder: folder).knowsAllAudio)
     }
 
     func testEditsSurviveRestart() async {
