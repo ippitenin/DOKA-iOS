@@ -52,4 +52,24 @@ final class AuditTests: XCTestCase {
         XCTAssertTrue(app.element("record.stop").appears(within: 2))
         try audit(app, "запись")
     }
+
+    func testFiles() throws {
+        let app = DemoApp.launch(data: "many")
+        app.tabBars.buttons.element(boundBy: 2).tap()
+        XCTAssertTrue(app.element("files.card").appears())
+        // Ячейка списка растёт вслед за шрифтом с задержкой, и замер Apple видит
+        // её прежней. Крупный шрифт здесь проверяет `FilesLayoutTests`.
+        try audit(app, "файлы")
+        app.element("files.place").tap()
+        XCTAssertTrue(app.element("files.options").appears())
+        try audit(app, "способ распознавания")
+    }
+
+    func testTranscript() throws {
+        let app = DemoApp.launch(data: "many")
+        app.tabBars.buttons.element(boundBy: 2).tap()
+        app.element("library.row").tap()
+        XCTAssertTrue(app.element("transcript.segment").appears())
+        try audit(app, "запись")
+    }
 }
