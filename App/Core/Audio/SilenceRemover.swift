@@ -83,7 +83,7 @@ enum SilenceRemover {
             try writer.finalize()
             return outURL
         } catch {
-            NSLog("DOKA: не удалось обрезать тишину: \(error.localizedDescription)")
+            systemLog("не удалось обрезать тишину: \(error.localizedDescription)")
             try? FileManager.default.removeItem(at: outURL)
             return nil
         }

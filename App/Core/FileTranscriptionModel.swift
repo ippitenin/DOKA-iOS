@@ -8,7 +8,7 @@ import UIKit
 final class FileTranscriptionModel: ObservableObject {
     static let shared = FileTranscriptionModel()
 
-    enum Place: CaseIterable {
+    enum Place {
         case onDevice, nexara
     }
 
@@ -39,7 +39,7 @@ final class FileTranscriptionModel: ObservableObject {
 
     private let store = TranscriptHistoryStore.shared
     private var task: Task<Void, Never>?
-    private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+    private var background: BackgroundTime?
 
     private init() {
         let preferred = SettingsStore.shared.language
@@ -47,8 +47,8 @@ final class FileTranscriptionModel: ObservableObject {
         #if DEBUG
         if Demo.state == "file" { choose(Demo.file) }
         // Настоящий файл без выбора пальцем: проверка из скрипта.
-        if let path = ProcessInfo.processInfo.environment["DOKA_FILE"] {
-            choose(URL(fileURLWithPath: path))
+        if let file = Demo.inputFile {
+            choose(file)
             start()
         }
         #endif
@@ -154,40 +154,33 @@ final class FileTranscriptionModel: ObservableObject {
             await store.markDone(id, result: TinyASRText.transcript(speech, duration: audio.duration),
                                  audioFileName: await archive)
         } catch {
-            Self.discard(await archive)
+            AudioStore.files.removeFile(named: await archive)   // записи не будет
             throw error
         }
         return id
     }
 
     private func throughNexara(_ file: PickedFile) async throws -> UUID {
-        // Keychain может задуматься, главный поток в это время свободен.
-        let key = await Task.detached { KeychainHelper.getAPIKey(for: .builtin) }.value
-        guard let key, let config = SettingsStore.shared.providerConfig else {
+        // Связка ключей может задуматься, главный поток в это время свободен.
+        guard let key = await Task.detached(operation: { Nexara.apiKey }).value else {
             throw EngineError.notReady(.needsAPIKey)
         }
         try Task.checkCancellation()
-        let id = begin(file, provider: "nexara")
+        let id = begin(file, provider: SpeechEngineID.nexara.tag)
         async let archive = Self.archive(file.url, id: id)
         do {
-            let client = FileTranscriptionClient()
-            let options = FileTranscriptionOptions(language: requestLanguage, diarize: diarize)
-            let job = try await client.submitAsync(fileURL: file.url, options: options, apiKey: key, config: config)
+            let client = NexaraClient(apiKey: key)
+            let job = try await client.submit(fileURL: file.url, language: requestLanguage, diarize: diarize)
             try Task.checkCancellation()
             store.setJobID(id, jobID: job)
             let deadline = Date().addingTimeInterval(TranscriptHistoryStore.serverResultLifetime)
-            let result = try await client.waitForResult(jobID: job, apiKey: key, config: config, detail: .server, deadline: deadline)
+            let result = try await client.result(of: job, deadline: deadline)
             await store.markDone(id, result: result, audioFileName: await archive)
         } catch {
-            Self.discard(await archive)
+            AudioStore.files.removeFile(named: await archive)   // записи не будет
             throw error
         }
         return id
-    }
-
-    /// Звук записи, которой не будет.
-    private static func discard(_ audioFileName: String?) {
-        if let audioFileName { AudioStore.files.removeFile(named: audioFileName) }
     }
 
     /// Контейнеры, которых iPhone не знает, сервер расшифрует, а слушать их негде.
@@ -220,17 +213,8 @@ final class FileTranscriptionModel: ObservableObject {
     /// около полуминуты. Дальше счёт замирает и продолжается при возвращении.
     private func holdScreen(_ isOn: Bool) {
         UIApplication.shared.isIdleTimerDisabled = isOn
-        if isOn {
-            backgroundTask = UIApplication.shared.beginBackgroundTask { [weak self] in self?.endBackgroundTask() }
-        } else {
-            endBackgroundTask()
-        }
-    }
-
-    private func endBackgroundTask() {
-        guard backgroundTask != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(backgroundTask)
-        backgroundTask = .invalid
+        background?.end()
+        background = isOn ? BackgroundTime("file") : nil
     }
 
     #if DEBUG

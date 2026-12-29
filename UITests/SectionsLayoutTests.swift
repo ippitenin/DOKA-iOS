@@ -24,7 +24,9 @@ final class SectionsLayoutTests: XCTestCase {
         layout.assertUnchanged("вернулись из записи")
 
         app.element("history.select").tap()
+        XCTAssertTrue(app.staticTexts["Выбрано: 0"].appears(), "открытая запись осталась отмеченной")
         app.element("excerpt").tap()
+        XCTAssertTrue(app.staticTexts["Выбрано: 1"].appears())
         app.navigationBars.buttons.element(boundBy: 1).tap()
         XCTAssertTrue(app.element("history.select").appears())
         layout.assertUnchanged("закончили выбор")
@@ -52,7 +54,7 @@ final class SectionsLayoutTests: XCTestCase {
         app.element("dictionary.add").tap()
         let from = app.element("rule.from")
         XCTAssertTrue(from.appears())
-        XCTAssertFalse(app.element("rule.save").isEnabled, "пустое правило сохранять нельзя")
+        XCTAssertFalse(app.buttons["rule.save"].isEnabled, "пустое правило сохранять нельзя")
         let form = Layout(["rule.from", "rule.to", "rule.save"], in: app)
         from.typeText("дока")
         form.assertUnchanged("печатаем правило")
@@ -81,5 +83,16 @@ final class SectionsLayoutTests: XCTestCase {
         app.buttons["Готово"].firstMatch.tap()
         XCTAssertTrue(app.element("test.status").waitForNonExistence(timeout: 3))
         layout.assertUnchanged("закрыли тест печати")
+    }
+
+    /// Первый запуск: диктовок нет, а экран обязан занимать всю ширину.
+    func testEmptyScreensFillTheWidth() {
+        let app = DemoApp.launch(data: "empty")
+        for (index, name) in [(1, "история"), (2, "файлы"), (4, "дашборд")] {
+            app.tabBars.buttons.element(boundBy: index).tap()
+            let scroll = index == 4 ? app.scrollViews.firstMatch : app.collectionViews.firstMatch
+            XCTAssertTrue(scroll.appears(), name)
+            XCTAssertEqual(scroll.frame.width, app.frame.width, accuracy: 1, "\(name): экран сжался")
+        }
     }
 }

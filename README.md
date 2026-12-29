@@ -41,7 +41,8 @@ same inside Notes, messengers, mail and other apps. A version for Mac lives in
 - **Mixed speech.** English words inside a Russian phrase usually stay in Latin script:
   “Мне нравится эта идея, let's do it tomorrow.”
 - **A keyboard for any app.** Tap Dictate, speak, tap the checkmark, and the text appears at the cursor.
-- **Dictation without opening the app.** The Dictate command goes on the Action button, in Control Center or on the Lock Screen, and Siri knows it too. The Dynamic Island shows the recording, the finished text lands on the clipboard.
+- **The Action button with any keyboard.** Hold the side button, say a phrase, hold it again and tap the globe: DOKA inserts the text at the cursor and brings your keyboard back. The Dynamic Island shows the recording.
+- **Control Center, Lock Screen and Siri.** The same Dictate command, no need to open the app.
 - **Dictionary.** Your own replacements plus a built-in list of 352 names: “в телеграме” becomes “в Telegram”.
 - **History and statistics.** The last 200 dictations with search and export, word counts, speaking speed and how it compares with typing.
 - **File transcription.** Audio and video right on the iPhone, offline. Transcripts are kept in a library with a player and timestamps and export to TXT, SRT and VTT. The Nexara cloud service can also tell speakers apart.
@@ -60,7 +61,11 @@ Measured on an iPhone 15 Pro with iOS 27.2.1 on December 29, 2026. One speaker, 
 
 Other voices, accents and noisy places may give different numbers.
 
-## The keyboard
+## How to use it
+
+The app has a detailed guide with pictures: Settings → How to use DOKA.
+
+### The DOKA keyboard
 
 iOS does not let keyboards use the microphone, so the app records and the keyboard asks it to.
 
@@ -71,6 +76,18 @@ iOS does not let keyboards use the microphone, so the app records and the keyboa
 While standby is on, the microphone is active and iOS shows an orange dot. Sound between dictations is
 discarded at once and never saved. Standby turns itself off after an hour without dictation and comes back
 when you open DOKA. You can also turn it on from the keyboard itself.
+
+### The Action button
+
+iPhone 15 Pro and later have it. Set it up once:
+
+1. In DOKA's settings open **Action button** → **Set up the button** and tap **Add shortcut**.
+2. In iPhone Settings open **Action Button** → **Shortcut** and choose **DOKA Dictation**.
+
+The first press starts recording, the second one ends it. iOS does not tell apps when the button is released. With the
+DOKA keyboard open the text appears at the cursor by itself, with another keyboard it appears when you tap the globe.
+It waits for the keyboard for one minute and lands on the clipboard right away. Recording can also end by itself after
+three seconds of silence.
 
 ## Speech engines
 
@@ -89,9 +106,8 @@ when you open DOKA. You can also turn it on from the keyboard itself.
 | Nexara | the recording goes to `api.nexara.ru` |
 
 History, statistics and the dictionary are stored on the iPhone. Dictation audio is deleted right after
-recognition unless you choose to keep it in Settings. The Nexara key is kept in the Keychain. The keyboard does not read the clipboard and has no
-network code. Files are
-transcribed on the iPhone, and go to Nexara only if you choose it.
+recognition unless you choose to keep it in Settings. The Nexara key is kept in the Keychain. The keyboard does not
+read the clipboard and has no network code. Files are transcribed on the iPhone, and go to Nexara only if you choose it.
 
 ## Build from source
 

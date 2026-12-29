@@ -154,12 +154,19 @@ private struct RepeatingKey: View {
     let label: String
     let action: () -> Void
     @State private var repeating: Task<Void, Never>?
+    /// ЛОВУШКА: оборванный системой жест `onEnded` не присылает, и стирание шло
+    /// бы дальше само. Это состояние SwiftUI сбрасывает и при обрыве.
+    @GestureState private var isTouched = false
 
     var body: some View {
         KeyFace(isPressed: repeating != nil) {
             Image(systemName: "delete.left").frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .gesture(DragGesture(minimumDistance: 0).onChanged { _ in start() }.onEnded { _ in stop() })
+        .gesture(DragGesture(minimumDistance: 0)
+            .updating($isTouched) { _, isTouched, _ in isTouched = true }
+            .onChanged { _ in start() }
+            .onEnded { _ in stop() })
+        .onChange(of: isTouched) { _, isTouched in if !isTouched { stop() } }
         .onDisappear(perform: stop)
         .accessibilityElement()
         .accessibilityLabel(label)

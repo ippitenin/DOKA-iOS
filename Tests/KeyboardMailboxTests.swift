@@ -59,9 +59,10 @@ final class KeyboardMailboxTests: XCTestCase {
     func testStaleReplyIsErased() throws {
         let id = try mailbox.placeRequest()
         try mailbox.reply(to: id, with: .text("давно"))
-        time += KeyboardMailbox.replyLifetime + 1
+        time += KeyboardMailbox.textLifetime + 1
         XCTAssertNil(mailbox.takeReply())
-        time -= KeyboardMailbox.replyLifetime + 1
+        XCTAssertNil(mailbox.pendingRequest, "по просроченной просьбе ждать нечего")
+        time -= KeyboardMailbox.textLifetime + 1
         XCTAssertNil(mailbox.takeReply(), "просроченный ответ стирается насовсем")
     }
 

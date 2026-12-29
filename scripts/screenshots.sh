@@ -31,8 +31,8 @@ for lang in ru en; do
       xcrun simctl launch --terminate-running-process "$DEVICE" "$BUNDLE" \
       -AppleLanguages "($lang)" -AppleLocale "$region" -keepAlive NO >/dev/null
     sleep 3
-    xcrun simctl spawn "$DEVICE" "$CTL" "$target" >/dev/null
-    sleep 1.5
+    # Первый запуск долгий, и одиночная просьба до приложения не доходила.
+    for _ in 1 2 3; do xcrun simctl spawn "$DEVICE" "$CTL" "$target" >/dev/null; sleep 1; done
     xcrun simctl io "$DEVICE" screenshot "media/$title-$lang.png" >/dev/null 2>&1
     sips -Z 1200 "media/$title-$lang.png" >/dev/null
   done

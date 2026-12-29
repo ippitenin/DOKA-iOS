@@ -9,6 +9,9 @@ final class WhisperKitEngine: SpeechEngine {
     let id: SpeechEngineID = .whisperKit
 
     private var whisperKit: WhisperKit?
+    /// Идущая загрузка: диктовка, начатая посреди неё, ждёт ту же модель, вторая
+    /// копия на полтора гигабайта в память не поместилась бы.
+    private var loading: Task<WhisperKit, Error>?
     private let store = WhisperModelStore.shared
 
     var readiness: EngineReadiness {
@@ -21,18 +24,17 @@ final class WhisperKitEngine: SpeechEngine {
         switch store.state {
         case .notDownloaded: return .needsDownload
         case .downloading(let progress): return .downloading(progress)
-        case .preparing: return .preparing
         case .failed(let message): return .failed(message)
         case .ready: return .ready
         }
         #endif
     }
 
+    var needsConsentToDownload: Bool { !WhisperModelStore.modelExists }
+
     func prepare() async throws {
-        guard WhisperModelStore.modelExists else {
-            store.download()
-            throw EngineError.notReady(readiness)
-        }
+        if !WhisperModelStore.modelExists { await store.download() }
+        guard WhisperModelStore.modelExists else { throw EngineError.notReady(readiness) }
         guard whisperKit == nil else { return }
         #if targetEnvironment(simulator)
         // Модели WhisperKit скомпилированы под устройство: в симуляторе
@@ -52,7 +54,18 @@ final class WhisperKitEngine: SpeechEngine {
             load: true,
             download: false
         )
-        whisperKit = try await WhisperKit(config)
+        let task = loading ?? Task { try await WhisperKit(config) }
+        loading = task
+        do {
+            let model = try await task.value
+            // Пока грузилась, её могли отпустить: в память она уже не нужна.
+            if loading == task { whisperKit = model }
+        } catch {
+            if loading == task { loading = nil }
+            throw error
+        }
+        if loading == task { loading = nil }
+        guard whisperKit != nil else { throw CancellationError() }
         #endif
     }
 
@@ -85,11 +98,12 @@ final class WhisperKitEngine: SpeechEngine {
             text: text,
             detectedLanguage: results.first?.language,
             modelTag: WhisperModelStore.variant,
-            providerTag: "whisperkit"
+            engine: id
         )
     }
 
     func release() {
         whisperKit = nil   // модель держит порядка гигабайта — отпускаем сразу
+        loading = nil
     }
 }

@@ -8,6 +8,8 @@ import Foundation
 /// Нужна потому, что симулятор берёт звук с микрофона Mac, и проверить
 /// движок «вживую» из скрипта иначе нечем. В релизной сборке этого кода нет.
 enum SelfTest {
+    static let phrase = "Проверка связи, раз два три"
+
     static func run(engineID: SpeechEngineID, phrase: String) async -> String {
         do {
             let url = try await wav(speaking: phrase)

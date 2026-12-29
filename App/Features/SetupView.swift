@@ -4,7 +4,6 @@ import SwiftUI
 /// первом запуске, потом из карточки на главной и из настроек.
 struct SetupView: View {
     @EnvironmentObject private var settings: SettingsStore
-    @EnvironmentObject private var standby: StandbyController
     @ObservedObject private var setup = SetupStatus.shared
     @Environment(\.dismiss) private var dismiss
     @State private var sample = ""
@@ -19,6 +18,7 @@ struct SetupView: View {
                         header
                         steps
                         tryIt.id(Self.field)
+                        guide
                     }
                     .padding(.horizontal, DS.Spacing.screen)
                     .padding(.bottom, DS.Spacing.xl)
@@ -81,10 +81,7 @@ struct SetupView: View {
             keyboard
             CardDivider()
             StepRow(done: settings.keepAlive, title: L("setup.standby.title"), subtitle: L("setup.standby.subtitle")) {
-                Button(L("setup.standby.turnOn")) {
-                    settings.keepAlive = true
-                    standby.resume()
-                }
+                Button(L("setup.standby.turnOn")) { DictationController.shared.setStandby(true) }
                 .dsProminentButton()
                 .controlSize(.small)
                 .disabled(!setup.microphoneGranted)
@@ -97,7 +94,7 @@ struct SetupView: View {
         if setup.keyboardAdded {
             StepRow(done: setup.keyboard == .ready, title: L("setup.keyboard.title"),
                     subtitle: setup.keyboard == .ready ? L("setup.keyboard.subtitle") : L("setup.keyboard.check")) {
-                HStack(spacing: DS.Spacing.s) {
+                ButtonRow {
                     Button(L("setup.keyboard.try")) { isTrying = true }
                         .dsProminentButton()
                         .accessibilityIdentifier("setup.tryButton")
@@ -115,6 +112,16 @@ struct SetupView: View {
                     .controlSize(.small)
                     .accessibilityIdentifier("setup.openSettings")
             }
+        }
+    }
+
+    private var guide: some View {
+        Card {
+            NavigationLink { GuideView(opensSetup: false) } label: {
+                CardLink(title: L("guide.title"), icon: IconTile(symbol: "questionmark", color: DS.accent))
+            }
+            .dsPressable()
+            .accessibilityIdentifier("setup.guide")
         }
     }
 

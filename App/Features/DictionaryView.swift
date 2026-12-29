@@ -17,7 +17,12 @@ struct DictionaryView: View {
                 }
                 .tint(DS.accent)
                 NavigationLink(value: DictionaryRoute.system) {
-                    LabeledContent(L("systemDictionary.all")) { Text(summary).monospacedDigit() }
+                    LabeledContent { Text(summary).monospacedDigit() } label: {
+                        HStack(spacing: DS.Spacing.m) {
+                            IconTile(symbol: "list.bullet", color: DS.Tile.general)
+                            Text(L("systemDictionary.all"))
+                        }
+                    }
                 }
                 .accessibilityIdentifier("dictionary.system")
             } footer: {
@@ -115,6 +120,8 @@ struct SystemDictionaryView: View {
             }
             .dsListRow()
         }
+        // Своего заголовка у списка нет, и под поиском оставалась пустота.
+        .contentMargins(.top, DS.Spacing.s, for: .scrollContent)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L("systemDictionary.search"))
         .overlay {
             if rules.isEmpty { EmptyState(symbol: "magnifyingglass", text: L("systemDictionary.notFound")) }

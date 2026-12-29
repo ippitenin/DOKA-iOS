@@ -27,7 +27,7 @@ struct DSCapsuleButtonStyle: ButtonStyle {
         let shape = Capsule(style: .continuous)
         configuration.label
             .font(compact ? .subheadline.weight(.medium) : .body.weight(.semibold))
-            .foregroundStyle(foreground(configuration.role))
+            .foregroundStyle(kind == .prominent ? Color.white : .primary)
             .padding(.horizontal, compact ? 14 : 20)
             .padding(.vertical, compact ? 7 : 12)
             .background(shape.fill(fill).brightness(configuration.isPressed ? -0.08 : 0))
@@ -40,13 +40,6 @@ struct DSCapsuleButtonStyle: ButtonStyle {
 
     private var fill: Color { kind == .prominent ? DS.accent : Color.primary.opacity(0.08) }
     private var stroke: Color { kind == .prominent ? .white.opacity(0.18) : Color.primary.opacity(0.10) }
-
-    private func foreground(_ role: ButtonRole?) -> Color {
-        switch kind {
-        case .prominent: return .white
-        case .secondary: return role == .destructive ? DS.Tone.danger : .primary
-        }
-    }
 }
 
 struct DSPressableStyle: ButtonStyle {

@@ -7,7 +7,7 @@ import Foundation
 enum SpeechEngineID: String, CaseIterable, Identifiable {
     case tinyASR       // модель внутри приложения, работает сразу и в фоне
     case nexara        // сетевой сервис
-    case appleSpeech   // системный on-device, iOS 26+
+    case appleSpeech   // системный, считает на телефоне
     case whisperKit    // локальная модель Whisper
 
     var id: String { rawValue }
@@ -19,6 +19,22 @@ enum SpeechEngineID: String, CaseIterable, Identifiable {
         case .appleSpeech: return L("engine.apple")
         case .whisperKit: return L("engine.whisper")
         }
+    }
+
+    /// Чем помечена запись в истории и библиотеке. Метки уже лежат в файлах на
+    /// телефонах, менять их нельзя.
+    var tag: String {
+        switch self {
+        case .tinyASR: return "tinyasr"
+        case .nexara: return "nexara"
+        case .appleSpeech: return "apple"
+        case .whisperKit: return "whisperkit"
+        }
+    }
+
+    init?(tag: String) {
+        guard let engine = Self.allCases.first(where: { $0.tag == tag.lowercased() }) else { return nil }
+        self = engine
     }
 
     /// Где считает и какие языки знает.
@@ -40,7 +56,7 @@ enum EngineReadiness: Equatable {
     case needsDownload                // модель или языковой ассет не скачаны
     case downloading(Double)
     case preparing                    // компиляция модели под чип
-    case unsupported(String)          // например, Apple-движок на iOS < 26
+    case unsupported(String)          // например, движок Apple в симуляторе
     case failed(String)
 
     var isReady: Bool { self == .ready }
@@ -51,7 +67,7 @@ struct DictationOutput {
     let text: String
     let detectedLanguage: String?
     let modelTag: String
-    let providerTag: String
+    let engine: SpeechEngineID
 }
 
 enum EngineError: LocalizedError {
@@ -80,6 +96,8 @@ protocol SpeechEngine: AnyObject {
     /// Резать ли тишину перед распознаванием. Движку со своим детектором речи
     /// нужна запись целиком.
     var wantsSilenceRemoval: Bool { get }
+    /// Загрузка такая большая, что начинать её можно только по кнопке.
+    var needsConsentToDownload: Bool { get }
 
     /// Идемпотентная дорогая подготовка: скачать ассеты, загрузить и прогреть модель.
     func prepare() async throws
@@ -87,12 +105,13 @@ protocol SpeechEngine: AnyObject {
     /// Диктовка: WAV 16 кГц mono на входе, чистый текст на выходе.
     func transcribe(wavURL: URL, language: String?) async throws -> DictationOutput
 
-    /// Освободить память: уход в фон, предупреждение о памяти, простой.
+    /// Освободить память: приложение свернули, и оно не дежурит.
     func release()
 }
 
 extension SpeechEngine {
     var wantsSilenceRemoval: Bool { true }
+    var needsConsentToDownload: Bool { false }
 }
 
 /// Выбор реализации по идентификатору. Единственная точка ветвления.
@@ -109,11 +128,7 @@ enum SpeechEngineFactory {
         case .nexara:
             engine = NexaraEngine()
         case .appleSpeech:
-            if #available(iOS 26.0, *) {
-                engine = AppleSpeechEngine()
-            } else {
-                engine = UnavailableEngine(id: .appleSpeech, reason: L("error.needsIOS26"))
-            }
+            engine = AppleSpeechEngine()
         case .whisperKit:
             engine = WhisperKitEngine()
         }
@@ -124,23 +139,4 @@ enum SpeechEngineFactory {
     static func releaseAll() {
         cache.values.forEach { $0.release() }
     }
-}
-
-/// Заглушка для движка, недоступного на этом устройстве или ещё не сделанного.
-@MainActor
-final class UnavailableEngine: SpeechEngine {
-    let id: SpeechEngineID
-    private let reason: String
-
-    init(id: SpeechEngineID, reason: String) {
-        self.id = id
-        self.reason = reason
-    }
-
-    var readiness: EngineReadiness { .unsupported(reason) }
-    func prepare() async throws { throw EngineError.notReady(readiness) }
-    func transcribe(wavURL: URL, language: String?) async throws -> DictationOutput {
-        throw EngineError.notReady(readiness)
-    }
-    func release() {}
 }

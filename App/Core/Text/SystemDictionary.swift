@@ -46,7 +46,7 @@ enum SystemDictionary {
     static func bundled(bundle: Bundle = .main) -> Bundled {
         guard let url = bundle.url(forResource: "SystemDictionary", withExtension: "txt"),
               let contents = try? String(contentsOf: url, encoding: .utf8) else {
-            NSLog("DOKA: системный словарь не найден в бандле")
+            systemLog("системный словарь не найден в бандле")
             return Bundled(version: 0, rules: [])
         }
         return parse(contents)

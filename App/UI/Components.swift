@@ -42,13 +42,16 @@ struct IconTile: View {
 /// «Скопировать» с подтверждением: полторы секунды показывает «Скопировано».
 /// Место занято под самую длинную из двух подписей, поэтому кнопка не дёргается.
 struct CopyButton: View {
-    let text: String
+    /// Собирается по нажатию: у длинной расшифровки это заметная работа.
+    private let text: () -> String
     @State private var copies = 0
     @State private var copied = false
 
+    init(text: @autoclosure @escaping () -> String) { self.text = text }
+
     var body: some View {
         Button {
-            UIPasteboard.general.string = text
+            UIPasteboard.general.string = text()
             Haptics.play(.success)
             copies += 1
             copied = true
@@ -103,6 +106,19 @@ struct EmptyState: View {
     }
 }
 
+/// Кнопки в ряд, а если крупному шрифту тесно, столбиком: иначе слова рвались бы
+/// посередине.
+struct ButtonRow<Buttons: View>: View {
+    @ViewBuilder var buttons: Buttons
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: DS.Spacing.s) { buttons }.fixedSize()
+            VStack(alignment: .leading, spacing: DS.Spacing.s) { buttons }
+        }
+    }
+}
+
 /// Шаг настройки: статус, что сделать и кнопка, пока не сделано.
 struct StepRow<Actions: View>: View {
     let done: Bool
@@ -139,8 +155,8 @@ struct StepRow<Actions: View>: View {
 /// Действия по порядку: цифра кораллом, текст рядом.
 struct NumberedSteps: View {
     let steps: [String]
-    var numberWidth: CGFloat = 14
     var spacing: CGFloat = DS.Spacing.s
+    var font: Font = .subheadline
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.s) {
@@ -150,12 +166,12 @@ struct NumberedSteps: View {
                         .fontWeight(.semibold)
                         .monospacedDigit()
                         .foregroundStyle(DS.accentText)
-                        .frame(minWidth: numberWidth)
+                        .frame(minWidth: 14)
                     Text(step).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
             }
         }
-        .font(.subheadline)
+        .font(font)
     }
 }

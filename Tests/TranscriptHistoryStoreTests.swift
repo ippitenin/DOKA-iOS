@@ -18,7 +18,7 @@ final class TranscriptHistoryStoreTests: XCTestCase {
                         TranscriptSegment(speaker: "speaker_0", start: 2, end: 4, text: "Нет."),
                         TranscriptSegment(speaker: "speaker_1", start: 4, end: 6, text: "Да.")]
         return TranscriptResult(fullText: "Да. Нет. Да.", language: "ru", duration: nil, segments: segments,
-                                rawSegments: segments, words: [], llmOutput: nil)
+                                rawSegments: segments, words: [])
     }()
 
     private func body(_ id: UUID) -> URL { folder.appendingPathComponent("transcripts/\(id.uuidString).json") }
@@ -53,6 +53,22 @@ final class TranscriptHistoryStoreTests: XCTestCase {
         XCTAssertTrue(store.records.isEmpty)
         store.addPending(fileName: "а.m4a", provider: "tinyasr")
         XCTAssertEqual(try String(contentsOf: folder.appendingPathComponent("transcripts.broken.json"), encoding: .utf8), "{")
+        // О звуке прежних записей знал только он, чистить папку рано и после
+        // перезапуска.
+        XCTAssertFalse(store.knowsAllAudio)
+        XCTAssertFalse(TranscriptHistoryStore(folder: folder).knowsAllAudio)
+    }
+
+    /// Нечитаемый текст уходит вместе с записью, копий рядом не остаётся.
+    func testBrokenTextIsDeletedWithItsRecord() async throws {
+        let store = TranscriptHistoryStore(folder: folder)
+        let id = store.addPending(fileName: "а.m4a", provider: "tinyasr")
+        try "{".write(to: body(id), atomically: true, encoding: .utf8)
+        let text = await store.transcript(id)
+        XCTAssertNil(text)
+        store.delete(id)
+        let left = try FileManager.default.contentsOfDirectory(atPath: folder.appendingPathComponent("transcripts").path)
+        XCTAssertEqual(left, [])
     }
 
     func testEditsSurviveRestart() async {

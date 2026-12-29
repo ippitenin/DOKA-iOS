@@ -1,6 +1,7 @@
 #!/bin/bash
 # Нажатия и проверка доступности сразу на нескольких iPhone: ничего не прыгает,
-# текст не обрезан, цели для пальца не мелкие.
+# текст не обрезан, цели для пальца не мелкие. Там же сквозные тесты: диктовка
+# голосом, который озвучил Mac, от нажатия до текста в буфере обмена.
 #
 #   scripts/ui-check.sh                                 все экраны
 #   scripts/ui-check.sh HomeLayoutTests                 один набор
@@ -23,6 +24,17 @@ FIRST=${SIMS%% *}
 xcodebuild -project DOKA.xcodeproj -scheme DOKAUI -sdk iphonesimulator -destination "id=$FIRST" \
   -derivedDataPath "$DERIVED" build-for-testing > "$DERIVED/ui-build.log" 2>&1 \
   || { grep -E "error:" "$DERIVED/ui-build.log" | sort -u | head -20; exit 1; }
+
+# Голос вместо микрофона для EndToEndTests. Без русского голоса на Mac они
+# пропускаются, остальные идут как обычно.
+case "$DERIVED" in /*) VOICE="$DERIVED/voice.wav" ;; *) VOICE="$PWD/$DERIVED/voice.wav" ;; esac
+SPEAKER=$(say -v '?' | awk '/ru_RU/ && !name {name = $1} END {print name}')
+if [ -n "$SPEAKER" ]; then
+  say -v "$SPEAKER" -o "$VOICE" --data-format=LEI16@16000 "Отправь мне ссылку на макеты в телеграме"
+  export TEST_RUNNER_DOKA_VOICE="$VOICE"
+else
+  echo "Русского голоса нет, сквозные тесты пропущены: Системные настройки → Универсальный доступ → Устная речь"
+fi
 
 status=0; pids=()
 for sim in $SIMS; do

@@ -29,6 +29,11 @@ struct Card<Content: View>: View {
     }
 }
 
+extension Card {
+    /// Начало текста после плитки: поле, плитка, промежуток.
+    static var textEdge: CGFloat { DS.Spacing.cardPadding + 30 + DS.Spacing.m }
+}
+
 /// Прокрутка карточек с полями экрана.
 struct CardScroll<Content: View>: View {
     @ViewBuilder var content: Content
@@ -36,6 +41,8 @@ struct CardScroll<Content: View>: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: DS.Spacing.stack) { content }
+                // Без карточек прокрутка сжалась бы в полоску вместе с фоном.
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, DS.Spacing.screen)
                 .padding(.vertical, DS.Spacing.s)
         }
@@ -92,15 +99,16 @@ struct CardRow<Control: View>: View {
     }
 }
 
-/// Переключатель строкой: вся строка, включая подпись, одна цель для VoiceOver.
+/// Переключатель строкой.
 struct CardToggle: View {
     let title: String
     var icon: IconTile?
+    var subtitle: String?
     var help: String?
     @Binding var isOn: Bool
 
     var body: some View {
-        CardRow(title: title, icon: icon, help: help) {
+        CardRow(title: title, icon: icon, subtitle: subtitle, help: help) {
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
                 .tint(DS.accent)

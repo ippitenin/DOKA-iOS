@@ -3,7 +3,7 @@ import SwiftUI
 /// Выбор движка распознавания и всё, что ему нужно для работы: ключ, загрузка.
 struct EngineView: View {
     @EnvironmentObject private var settings: SettingsStore
-    @EnvironmentObject private var dictation: DictationController
+    @EnvironmentObject private var active: ActiveEngine
     @State private var keyDraft = ""
     @State private var keySaved = false
 
@@ -34,7 +34,7 @@ struct EngineView: View {
 
     @ViewBuilder
     private var status: some View {
-        switch dictation.readiness {
+        switch active.readiness {
         case .ready:
             row("checkmark.circle.fill", DS.Tone.ready, L("common.ready"))
         case .preparing:
@@ -50,21 +50,28 @@ struct EngineView: View {
             }
             .padding(.horizontal, DS.Spacing.cardPadding)
         case .needsDownload:
-            HStack(spacing: DS.Spacing.m) {
-                Text(L("error.modelNotDownloaded"))
-                Spacer(minLength: 0)
-                Button(L("common.download")) { Task { await dictation.prepareActiveEngine(download: true) } }
-                    .dsProminentButton()
-                    .controlSize(.small)
-            }
-            .padding(.horizontal, DS.Spacing.cardPadding)
+            download(L("error.modelNotDownloaded"))
         case .needsAPIKey:
             row("key.fill", DS.Tone.warning, L("engine.needsKey"))
         case .unsupported(let reason):
             row("exclamationmark.triangle.fill", DS.Tone.warning, reason)
+        case .failed(let reason) where active.current.needsConsentToDownload:
+            download(reason)
         case .failed(let reason):
             row("xmark.octagon.fill", DS.Tone.danger, reason)
         }
+    }
+
+    private func download(_ reason: String) -> some View {
+        HStack(spacing: DS.Spacing.m) {
+            Text(reason).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button(L("common.download")) { Task { await active.prepare(download: true) } }
+                .dsProminentButton()
+                .controlSize(.small)
+        }
+        .padding(.horizontal, DS.Spacing.cardPadding)
+        .padding(.vertical, DS.Spacing.s)
     }
 
     private func row(_ symbol: String, _ color: Color, _ text: String) -> some View {
@@ -106,10 +113,10 @@ struct EngineView: View {
     private func saveKey() {
         let key = keyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return }
-        keySaved = KeychainHelper.setAPIKey(key, account: settings.keychainAccount)
+        keySaved = Nexara.saveAPIKey(key)
         Haptics.play(keySaved ? .success : .error)
         guard keySaved else { return }
         keyDraft = ""
-        Task { await dictation.prepareActiveEngine() }
+        Task { await active.prepare() }
     }
 }

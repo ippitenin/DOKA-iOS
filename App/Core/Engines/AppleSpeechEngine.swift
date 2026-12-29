@@ -6,7 +6,6 @@ import Speech
 /// Русского в `SpeechTranscriber` нет (список локалей macOS 27.2, 29.12.2026),
 /// для него — `TinyASREngine`. Языковую модель качает и хранит сама система —
 /// ни наших мегабайт, ни нашей памяти.
-@available(iOS 26.0, *)
 @MainActor
 final class AppleSpeechEngine: SpeechEngine {
     let id: SpeechEngineID = .appleSpeech
@@ -116,7 +115,7 @@ final class AppleSpeechEngine: SpeechEngine {
             text: text,
             detectedLanguage: locale.identifier,
             modelTag: "apple-speechtranscriber",
-            providerTag: "apple"
+            engine: id
         )
     }
 

@@ -50,7 +50,7 @@ final class SettingsStore: ObservableObject {
         static let saveHistory = "saveHistory"
     }
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     /// Активный движок распознавания.
     @Published var engineID: SpeechEngineID {
@@ -142,12 +142,15 @@ final class SettingsStore: ObservableObject {
     }
 
     @Published var saveHistory: Bool {
-        didSet { defaults.set(saveHistory, forKey: Keys.saveHistory) }
+        didSet {
+            defaults.set(saveHistory, forKey: Keys.saveHistory)
+            // Клавиатуре остался бы текст, который больше не обновляется.
+            if !saveHistory { KeyboardShared.shared?.lastText = nil }
+        }
     }
 
     /// Желание дежурить для клавиатуры. Сам микрофон держит `StandbyController`.
-    /// Без дежурства диктовка работает только внутри приложения — разбудить
-    /// его из расширения нечем.
+    /// Без дежурства клавиатура предложит «Включить DOKA».
     @Published var keepAlive: Bool {
         didSet { defaults.set(keepAlive, forKey: Keys.keepAlive) }
     }
@@ -158,10 +161,16 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(stopsOnPause, forKey: Keys.stopsOnPause) }
     }
 
-    private init() {
+    init(defaults: UserDefaults? = nil) {
+        #if DEBUG
+        let defaults = defaults ?? Demo.defaults ?? .standard
+        #else
+        let defaults = defaults ?? .standard
+        #endif
+        self.defaults = defaults
         // tinyasr по умолчанию: единственный движок, который понимает русский
         // сразу после установки, без сети, ключа и загрузок.
-        engineID = defaults.string(forKey: Keys.engineID).flatMap(SpeechEngineID.init) ?? .tinyASR
+        engineID = defaults.string(forKey: Keys.engineID).flatMap(SpeechEngineID.init(rawValue:)) ?? .tinyASR
         language = defaults.string(forKey: Keys.language) ?? "auto"
         systemDictionaryEnabled = defaults.object(forKey: Keys.systemDictionaryEnabled) as? Bool ?? true
         silenceRemoval = defaults.object(forKey: Keys.silenceRemoval) as? Bool ?? true
@@ -226,20 +235,6 @@ final class SettingsStore: ObservableObject {
     private func save(_ rules: [ReplacementRule], forKey key: String) {
         guard let data = try? JSONEncoder().encode(rules) else { return }
         defaults.set(data, forKey: key)
-    }
-
-    // MARK: - Сетевой сервис
-
-    /// Историческое имя аккаунта: то же, что в macOS-версии.
-    var keychainAccount: String { "nexara-api-key" }
-
-    var apiKey: String? {
-        KeychainHelper.getAPIKey(account: keychainAccount)
-    }
-
-    var providerConfig: ProviderConfig? {
-        guard let endpoint = TranscriptionProvider.builtin.endpoint else { return nil }
-        return ProviderConfig(endpoint: endpoint, model: TranscriptionProvider.builtin.defaultModel)
     }
 
     /// Язык для запроса: "auto" уходит как nil (сервер определит сам).

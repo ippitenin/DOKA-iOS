@@ -1,15 +1,21 @@
 import SwiftUI
 
+extension RecordButton.Labels {
+    /// Подписи в приложении. У клавиатуры свои строки, в её бандле.
+    static let app = Self(start: L("dictation.start"), stop: L("dictation.stop"), cancel: L("common.cancel"),
+                          transcribing: L("dictation.transcribing"))
+}
+
 /// Кнопка записи на главной.
 struct RecordControl: View {
     @EnvironmentObject private var dictation: DictationController
+    @ObservedObject private var voice = DictationController.shared.voice
     let onStart: () -> Void
 
     var body: some View {
         RecordButton(phase: phase,
-                     labels: .init(start: L("dictation.start"), stop: L("dictation.stop"), cancel: L("common.cancel"),
-                                   transcribing: L("dictation.transcribing")),
-                     level: { Double(dictation.audioLevel) },
+                     labels: .app,
+                     level: { Double(voice.value) },
                      onStart: onStart, onStop: { dictation.toggle() }, onCancel: { dictation.cancel() })
     }
 
@@ -25,11 +31,12 @@ struct RecordControl: View {
 /// Запись над панелью вкладок, когда открыт другой раздел.
 struct MiniRecorder: View {
     @EnvironmentObject private var dictation: DictationController
+    @ObservedObject private var voice = DictationController.shared.voice
 
     var body: some View {
         HStack(spacing: DS.Spacing.m) {
             RecordingDrop(phase: dictation.state.isRecording ? .recording : .transcribing,
-                          size: CGSize(width: 76, height: 28), halo: false) { Double(dictation.audioLevel) }
+                          size: CGSize(width: 76, height: 28), halo: false) { Double(voice.value) }
             if case .recording(let startedAt) = dictation.state {
                 RecordingClock(startedAt: startedAt)
                     .font(.body.weight(.medium))

@@ -37,7 +37,7 @@ final class SetupStatus: ObservableObject {
     func refresh() {
         microphone = AVAudioApplication.shared.recordPermission
         #if DEBUG
-        if Demo.isOn { microphone = .granted }
+        if Demo.isOn || VoiceFile.url != nil { microphone = .granted }
         #endif
         let isAdded = Self.isKeyboardAdded(Bundle.main.bundleIdentifier ?? "",
                                            enabled: UserDefaults.standard.stringArray(forKey: "AppleKeyboards") ?? [])
@@ -49,12 +49,7 @@ final class SetupStatus: ObservableObject {
         if keyboard == .lost { mailbox?.forgetKeyboard() }
         #if DEBUG
         // Снимкам нужны все виды карточки.
-        switch ProcessInfo.processInfo.environment["DOKA_DEMO_KEYBOARD"] {
-        case "added": keyboard = .added
-        case "lost": keyboard = .lost
-        case "none": keyboard = .missing
-        default: break
-        }
+        if let demo = Demo.keyboard { keyboard = demo }
         #endif
         DebugLog.write("микрофон разрешён: \(microphoneGranted), клавиатура: \(keyboard)")
     }

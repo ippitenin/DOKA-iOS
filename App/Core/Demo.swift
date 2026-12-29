@@ -9,13 +9,31 @@ import Foundation
 /// - `DOKA_DEMO_STATE`: `recording`, `transcribing`, `error` сразу при запуске,
 ///   `file`: на странице «Файлы» уже выбран файл, `record`: открыта первая запись;
 /// - `DOKA_DEMO_RESULT`: `error`, если нарисованная диктовка должна сорваться;
+/// - `DOKA_DEMO_KEYBOARD`: `none`, `lost`, `added`, что с клавиатурой в «Первых
+///   шагах»;
+/// - `DOKA_FILE`: путь к файлу, «Файлы» сразу начинают его расшифровку;
+/// - `DOKA_VOICE`: путь к WAV. Данные придуманные, а диктовка настоящая, с этим
+///   голосом вместо микрофона (`VoiceFile`);
 /// - `DOKA_DEMO_ISLAND`: `standby`, `recording`, `transcribing`, `done`, `failed`,
 ///   остров с этим состоянием.
 enum Demo {
     private static let environment = ProcessInfo.processInfo.environment
 
     static let data = environment["DOKA_DEMO_DATA"]
+    /// Модульные тесты идут внутри приложения. Им нужны своя папка и свои
+    /// настройки, чужую историю в симуляторе они не трогают.
+    static let isUnderTest = environment["XCTestConfigurationFilePath"] != nil
+    /// Папка и настройки свои, накопленное в приложении остаётся в стороне.
+    static var isIsolated: Bool { data != nil || isUnderTest }
+    private static let volume = data ?? (isUnderTest ? "empty" : "many")
     static let state = environment["DOKA_DEMO_STATE"]
+    static let keyboard: SetupStatus.Keyboard? = switch environment["DOKA_DEMO_KEYBOARD"] {
+    case "none": .missing
+    case "lost": .lost
+    case "added": .added
+    default: nil
+    }
+    static let inputFile = environment["DOKA_FILE"].map(URL.init(fileURLWithPath:))
     static let fails = environment["DOKA_DEMO_RESULT"] == "error"
     static let island: DictationActivity.Phase? = switch environment["DOKA_DEMO_ISLAND"] {
     case "standby": .standby(until: Date().addingTimeInterval(3_300))
@@ -25,7 +43,17 @@ enum Demo {
     case "failed": .failed(message: L("error.emptyText"))
     default: nil
     }
-    static var isOn: Bool { data != nil || state != nil || island != nil }
+    /// Диктовку рисуем: ни микрофон, ни движок не нужны.
+    static var isOn: Bool { (data != nil || state != nil || island != nil) && VoiceFile.url == nil }
+
+    /// Свои настройки на каждый запуск: тест не должен оставлять после себя
+    /// другой язык или выключенный словарь.
+    static let defaults: UserDefaults? = {
+        guard isIsolated else { return nil }
+        let name = "DOKA-demo"
+        UserDefaults.standard.removePersistentDomain(forName: name)
+        return UserDefaults(suiteName: name)
+    }()
 
     private static var russian: Bool { Bundle.main.preferredLocalizations.first == "ru" }
     static var text: String { phrases[0] }
@@ -70,7 +98,7 @@ enum Demo {
         let whole = TranscriptSegment(speaker: nil, start: segments[0].start, end: segments[23].end,
                                       text: segments.map(\.text).joined(separator: " "))
         return StoredTranscript(TranscriptResult(fullText: whole.text, language: "ru", duration: whole.end, segments: [],
-                                                 rawSegments: speakers > 0 ? segments : [whole], words: words, llmOutput: nil))
+                                                 rawSegments: speakers > 0 ? segments : [whole], words: words))
     }
 
     /// Тишина вместо звука: плееру хватает, тестам не мешает.
@@ -91,7 +119,7 @@ enum Demo {
         let names = russian ? ["Интервью с пользователем, вторая встреча про мобильное приложение и клавиатуру.m4a",
                                "Лекция.mp3", "Обзор макетов.mov", "Старый созвон.m4a"]
             : ["User interview, the second session about the mobile app and the keyboard.m4a", "Lecture.mp3", "Mockup review.mov", "Old call.m4a"]
-        let count = ["empty": 0, "few": 1][data ?? "many"] ?? names.count
+        let count = ["empty": 0, "few": 1][volume] ?? names.count
         return (0..<count).map { index in
             let stored = conversation(speakers: index == 0 ? 2 : 0)
             var record = FileTranscriptRecord(id: UUID(), fileName: names[index], date: Date().addingTimeInterval(-Double(index) * 90_000 - 600),
@@ -130,7 +158,7 @@ enum Demo {
     ]
 
     private static var records: [TranscriptionRecord] {
-        let count = ["empty": 0, "few": 5][data ?? "many"] ?? 40
+        let count = ["empty": 0, "few": 5][volume] ?? 40
         return (0..<count).map { index in
             let text = phrases[index % phrases.count]
             // Пять сегодняшних, дальше по три в день.
@@ -144,7 +172,7 @@ enum Demo {
     }
 
     static var rules: [ReplacementRule] {
-        guard data != "empty" else { return [] }
+        guard volume != "empty" else { return [] }
         return [("фигма", "Figma"), ("эй пи ай", "API"), ("пул реквест", "pull request"), ("дока", "DOKA"),
                 ("дизайн система с длинным названием", "Дизайн-система Axiom 2.0"), ("э-э", "")].enumerated().map { index, pair in
             ReplacementRule(from: pair.0, to: pair.1, enabled: index != 3)
@@ -157,7 +185,7 @@ enum Demo {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        let days: [Int] = switch data {
+        let days: [Int] = switch volume {
         case "empty": []
         case "few": [26]
         default: [640, 310, 0, 920, 480, 1180, 220, 0, 0, 760, 540, 150, 690, 1310, 60, 0, 430, 380, 870, 0, 520, 990, 270, 340, 0, 0, 710, 450, 620, 130]
@@ -166,10 +194,10 @@ enum Demo {
             let duration = Double(words) / 2.35
             let sessions = max(1, words / 52)
             snapshot.days[formatter.string(from: Date().addingTimeInterval(-Double(offset) * 86_400))] =
-                StatsDayBucket(words: words, duration: duration, sessions: data == "few" ? 5 : sessions)
+                StatsDayBucket(words: words, duration: duration, sessions: volume == "few" ? 5 : sessions)
             snapshot.totalWords += words
             snapshot.totalDuration += duration
-            snapshot.totalSessions += data == "few" ? 5 : sessions
+            snapshot.totalSessions += volume == "few" ? 5 : sessions
         }
         snapshot.totalSpeechWords = snapshot.totalWords
         snapshot.totalSpeechDuration = snapshot.totalDuration * 0.92

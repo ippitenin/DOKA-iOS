@@ -13,7 +13,6 @@ final class WhisperModelStore: ObservableObject {
     enum State: Equatable {
         case notDownloaded
         case downloading(Double)
-        case preparing
         case ready
         case failed(String)
     }
@@ -58,16 +57,13 @@ final class WhisperModelStore: ObservableObject {
             && fm.fileExists(atPath: modelFolder.appendingPathComponent("TextDecoder.mlmodelc").path)
     }
 
-    var approxDownloadBytes: Int64 {
-        Self.variant.contains("large") ? 1_600_000_000 : 500_000_000
-    }
-
     // MARK: - Скачивание
 
-    func download() {
-        guard downloadTask == nil else { return }
+    /// Возвращается, когда загрузка кончилась, чем бы она ни кончилась.
+    func download() async {
+        if let downloadTask { return await downloadTask.value }
         state = .downloading(0)
-        downloadTask = Task { [weak self] in
+        let task = Task { [weak self] in
             do {
                 _ = try await WhisperKit.download(
                     variant: Self.variant,
@@ -82,35 +78,16 @@ final class WhisperModelStore: ObservableObject {
                         }
                     }
                 )
-                try Task.checkCancellation()
-                await MainActor.run { self?.state = Self.modelExists ? .ready : .failed(L("error.modelNotDownloaded")) }
+                self?.state = Self.modelExists ? .ready : .failed(L("error.modelNotDownloaded"))
             } catch {
-                if error is CancellationError || Task.isCancelled {
-                    self?.removePartial()
-                    await MainActor.run { self?.state = .notDownloaded }
-                } else {
-                    NSLog("DOKA: скачивание модели не удалось: \(error.localizedDescription)")
-                    self?.removePartial()
-                    await MainActor.run { self?.state = .failed(error.localizedDescription) }
-                }
+                systemLog("скачивание модели не удалось: \(error.localizedDescription)")
+                // Огрызок недокачанной модели притворился бы готовой.
+                try? FileManager.default.removeItem(at: Self.base)
+                self?.state = .failed(error.localizedDescription)
             }
-            await MainActor.run { self?.downloadTask = nil }
+            self?.downloadTask = nil
         }
-    }
-
-    func cancelDownload() {
-        downloadTask?.cancel()
-        downloadTask = nil
-    }
-
-    func remove() {
-        cancelDownload()
-        removePartial()
-        state = .notDownloaded
-    }
-
-    /// Огрызок недокачанной модели притворился бы готовой — сносим целиком.
-    private nonisolated func removePartial() {
-        try? FileManager.default.removeItem(at: Self.base)
+        downloadTask = task
+        await task.value
     }
 }

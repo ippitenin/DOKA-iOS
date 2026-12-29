@@ -31,7 +31,7 @@ enum TextDelivery {
         case .command:
             tellKeyboard(.text(text))
             Task {
-                try? await Task.sleep(for: .seconds(61))
+                try? await Task.sleep(for: .seconds(KeyboardMailbox.textLifetime + 1))
                 KeyboardMailbox.shared?.forgetStaleCommand()
             }
             return copy(text)
@@ -41,25 +41,26 @@ enum TextDelivery {
         }
     }
 
-    static func confirmStart(origin: DictationOrigin) {
-        switch origin {
-        case .inApp: break
-        case .command: tellKeyboard(.recording)
-        case .keyboard: KeyboardChannel.post(KeyboardChannel.startedName)
+    /// Клавиатура не видит, что делает приложение, и о каждом состоянии узнаёт
+    /// отсюда. Зовёт это `DictationController.transition`, один на всех.
+    static func report(_ state: DictationController.State, origin: DictationOrigin) {
+        switch (state, origin) {
+        case (.idle, _), (_, .inApp), (.transcribing, .keyboard): break
+        case (.recording, .command): tellKeyboard(.recording)
+        case (.recording, .keyboard): KeyboardChannel.post(KeyboardChannel.startedName)
+        case (.transcribing, .command): tellKeyboard(.transcribing)
+        case (.error(let reason), _): reportFailure(reason, origin: origin)
         }
     }
 
-    /// Любой неудачный исход: клавиатура ждёт ответа и сама о нём не узнает.
+    /// Неудачи, у которых своего состояния нет: отмена, «занято», «стоп» без
+    /// записи. Без ответа клавиатура ждала бы до истечения времени.
     static func reportFailure(_ reason: String, origin: DictationOrigin) {
         switch origin {
         case .inApp: break
         case .command: tellKeyboard(.failure(reason))
         case .keyboard(let request): reply(.failure(reason), to: request)
         }
-    }
-
-    static func reportTranscribing(origin: DictationOrigin) {
-        if origin == .command { tellKeyboard(.transcribing) }
     }
 
     private static func tellKeyboard(_ phase: KeyboardMailbox.CommandPhase) {

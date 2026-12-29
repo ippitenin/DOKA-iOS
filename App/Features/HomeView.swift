@@ -7,6 +7,7 @@ import UIKit
 /// время, а карточки гаснут, но размеры остаются, и ничего не сдвигается.
 struct HomeView: View {
     @EnvironmentObject private var dictation: DictationController
+    @EnvironmentObject private var engine: ActiveEngine
     @ObservedObject private var history = HistoryStore.shared
     @ObservedObject private var setup = SetupStatus.shared
     @Binding var showSetup: Bool
@@ -134,7 +135,7 @@ struct HomeView: View {
             ZStack { notice }
                 .frame(height: DS.touch)
                 .animation(reduceMotion ? nil : DS.Anim.section, value: showCopied)
-                .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.showsReturnHint)
+                .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.wake)
                 .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.state)
             RecordControl(onStart: start)
         }
@@ -144,11 +145,11 @@ struct HomeView: View {
 
     @ViewBuilder
     private var notice: some View {
-        if case .error(let message) = dictation.state, dictation.readiness.isReady {
+        if case .error(let message) = dictation.state, engine.readiness.isReady {
             NoticePill(text: message, symbol: "exclamationmark.triangle.fill", tint: DS.Tone.warning)
         } else if isBusy {
             EmptyView()
-        } else if dictation.showsReturnHint {
+        } else if dictation.wake == .ready {
             NoticePill(text: L("home.returnHint"), symbol: "arrow.uturn.backward.circle.fill", tint: DS.Tone.ready)
         } else if showCopied {
             NoticePill(text: L("dictation.copied"), symbol: "checkmark.circle.fill", tint: DS.Tone.ready)
@@ -171,7 +172,7 @@ struct HomeView: View {
                 }
                 .opacity(isBusy ? 0 : 1)
             if dictation.state.isRecording {
-                ScreenGlow { Double(dictation.audioLevel) }
+                ScreenGlow { Double(dictation.voice.value) }
                     .transition(.opacity)
             }
         }
@@ -267,12 +268,8 @@ struct StandbyRow: View {
     @EnvironmentObject private var standby: StandbyController
 
     var body: some View {
-        CardRow(title: L("standby.title"), icon: IconTile(symbol: "keyboard.fill", color: DS.Tile.keyboard),
-                subtitle: status, help: L("standby.help")) {
-            Toggle(L("standby.title"), isOn: enabled)
-                .labelsHidden()
-                .tint(DS.accent)
-        }
+        CardToggle(title: L("standby.title"), icon: IconTile(symbol: "keyboard.fill", color: DS.Tile.keyboard),
+                   subtitle: status, help: L("standby.help"), isOn: enabled)
     }
 
     /// Переключатель показывает желание, подпись то, что происходит.
@@ -285,10 +282,7 @@ struct StandbyRow: View {
     }
 
     private var enabled: Binding<Bool> {
-        Binding(get: { settings.keepAlive }, set: { isOn in
-            settings.keepAlive = isOn
-            if isOn { standby.resume() } else { standby.stop() }
-        })
+        Binding(get: { settings.keepAlive }, set: { DictationController.shared.setStandby($0) })
     }
 }
 
@@ -337,13 +331,13 @@ private struct NoticePill: View {
 /// Движок не готов: модель качается, нет ключа, не поддерживается. Короткую
 /// подготовку не показываем, иначе сообщение мигало бы на каждом запуске.
 private struct EngineNotice: View {
-    @EnvironmentObject private var dictation: DictationController
+    @EnvironmentObject private var engine: ActiveEngine
     let openSettings: () -> Void
     @State private var isSlow = false
 
     var body: some View {
         ZStack {
-            switch dictation.readiness {
+            switch engine.readiness {
             case .ready:
                 EmptyView()
             case .preparing:
@@ -359,7 +353,7 @@ private struct EngineNotice: View {
                 button(reason, "exclamationmark.triangle.fill")
             }
         }
-        .task(id: dictation.readiness) {
+        .task(id: engine.readiness) {
             isSlow = false
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }

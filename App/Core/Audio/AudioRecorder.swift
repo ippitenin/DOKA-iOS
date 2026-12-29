@@ -1,24 +1,26 @@
 import AVFoundation
 import Foundation
 
-/// Запись с микрофона: AVAudioEngine tap → AVAudioConverter → 16 кГц mono Int16 WAV.
+/// Запись: звук из `SoundSource` → AVAudioConverter → 16 кГц mono Int16 WAV.
 ///
-/// Tap-колбэк приходит на внутреннем потоке AVAudioEngine, а start/stop/cancel —
+/// Звук приходит на чужом потоке, а start/stop/cancel —
 /// с главного. Всё состояние сессии (конвертер, writer, уровень) живёт в Session
 /// и доступно ТОЛЬКО на последовательной очереди `queue` — это устраняет гонку
 /// между дозаписью хвостовых буферов и финализацией файла.
 ///
-/// Движок живёт в двух режимах. Обычный: включён только на время записи.
+/// Микрофон живёт в двух режимах. Обычный: включён только на время записи.
 /// Дежурство: включён постоянно, а звук без открытой `Session` сразу
 /// отбрасывается — ни на диск, ни в память он не попадает.
 @MainActor
 final class AudioRecorder: StandbyMicrophone {
     enum RecorderError: LocalizedError {
+        case notAllowed
         case noInputDevice
         case engineStartFailed(Error)
 
         var errorDescription: String? {
             switch self {
+            case .notAllowed: return L("microphone.denied.title")
             case .noInputDevice: return L("error.noInputDevice")
             case .engineStartFailed: return L("error.recordingStartFailed")
             }
@@ -34,9 +36,8 @@ final class AudioRecorder: StandbyMicrophone {
     var onConfigurationChange: (() -> Void)?
 
     private let queue = DispatchQueue(label: "com.pitenin.doka.audio")
-    private var engine: AVAudioEngine?
+    private var source: (any SoundSource)?
     private var inputFormat: AVAudioFormat?
-    private var configObserver: NSObjectProtocol?
     private var standby = false
 
     /// Порог логарифмического уровня (0…1), выше которого буфер считается «речью».
@@ -59,10 +60,6 @@ final class AudioRecorder: StandbyMicrophone {
         static let peakRange: Float = 0.07
         static let peakWeight: Float = 0.75
         static let gamma: Float = 0.72
-        /// Подъём быстрый, спад медленный: голос должен «выстреливать» сразу,
-        /// а затухать плавно, иначе панель дёргается на паузах между словами.
-        static let attack: Float = 0.5
-        static let release: Float = 0.18
 
         static func normalize(rms: Float, peak: Float) -> Float {
             let rmsLevel = max(0, min(1, (rms - rmsFloor) / rmsRange))
@@ -79,7 +76,6 @@ final class AudioRecorder: StandbyMicrophone {
         var smoothedLevel: Float = 0
         /// Накопленное время, когда реально звучал голос (сек), без тишины и пауз.
         var speechTime: TimeInterval = 0
-        var finished = false
         /// nil: конца паузы не ждём.
         var pause: PauseDetector?
 
@@ -95,7 +91,7 @@ final class AudioRecorder: StandbyMicrophone {
     private nonisolated(unsafe) var session: Session?
 
     private(set) var isRecording = false
-    var isStandbyRunning: Bool { standby && engine?.isRunning == true }
+    var isStandbyRunning: Bool { standby && source?.isRunning == true }
 
     /// Имя текущего входа — для метаданных истории. Best-effort: может быть nil.
     var currentInputDeviceName: String? {
@@ -105,13 +101,8 @@ final class AudioRecorder: StandbyMicrophone {
     // MARK: - Дежурство
 
     func startStandby() throws {
-        guard AVAudioApplication.shared.recordPermission == .granted else {
-            throw RecorderError.noInputDevice
-        }
-        teardownEngine()
         do {
-            try AudioSessionController.shared.activateForStandby()
-            try startEngine()
+            try startSource(for: .standby)
             standby = true
         } catch {
             stopStandby()
@@ -121,24 +112,31 @@ final class AudioRecorder: StandbyMicrophone {
 
     func stopStandby() {
         standby = false
-        // Идущую запись не рвём: движок остановит её `stop()`.
-        if !isRecording { teardownEngine() }
-        AudioSessionController.shared.releaseStandby()
+        // Идущую запись не рвём: микрофон отпустит её `stop()`, а сессию
+        // `AudioSessionController`, когда запись кончится.
+        if !isRecording { stopSource() }
+        AudioSessionController.shared.release(.standby)
     }
 
     // MARK: - Запись
 
-    /// Стартует запись во временный WAV-файл, возвращает его URL.
-    /// `stopsOnPause`: сообщить через `onPause`, когда человек замолчит.
-    func start(stopsOnPause: Bool = false) throws -> URL {
-        discardSession()
-        // На дежурстве движок уже работает. Заново его не поднимаем: диктовку
-        // просит клавиатура, а из фона iOS включить микрофон не даст.
-        if !isStandbyRunning {
-            teardownEngine()
-            try AudioSessionController.shared.activateForRecording()
-            try startEngine()
+    /// Звук, который остался после аварийного закрытия: обычно он живёт только
+    /// до конца распознавания. Зовётся при запуске, пока ничего не пишется.
+    static func removeLeftovers() {
+        let folder = FileManager.default.temporaryDirectory
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix("doka-") && ["wav", "tmp"].contains(file.pathExtension) {
+            try? FileManager.default.removeItem(at: file)
         }
+    }
+
+    /// Стартует запись во временный WAV-файл.
+    /// `stopsOnPause`: сообщить через `onPause`, когда человек замолчит.
+    func start(stopsOnPause: Bool = false) throws {
+        discardSession()
+        // На дежурстве микрофон уже работает. Заново его не поднимаем: диктовку
+        // просит клавиатура, а из фона iOS включить его не даст.
+        if !isStandbyRunning { try startSource(for: .recording) }
         guard let inputFormat else { throw RecorderError.noInputDevice }
         let targetFormat = AVAudioFormat(
             commonFormat: .pcmFormatInt16,
@@ -155,76 +153,45 @@ final class AudioRecorder: StandbyMicrophone {
                                  pause: stopsOnPause ? PauseDetector() : nil)
         queue.sync { session = newSession }
         isRecording = true
-        return url
+        AudioSessionController.shared.hold(.recording)
+        source?.recordingBegan()
     }
 
-    private func startEngine() throws {
-        let engine = AVAudioEngine()
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else {
-            throw RecorderError.noInputDevice
-        }
-
-        installTap(on: input, format: format)
-        engine.prepare()
-        do {
-            try engine.start()
-        } catch {
-            input.removeTap(onBus: 0)
-            throw RecorderError.engineStartFailed(error)
-        }
-        self.engine = engine
-        inputFormat = format
-
-        AudioSessionController.shared.onInterrupted = { [weak self] in
-            self?.onConfigurationChange?()
-        }
-        AudioSessionController.shared.onRouteLost = { [weak self] in
-            self?.onConfigurationChange?()
-        }
-
-        // Смена/пропажа аудиоустройства (подключили AirPods и т.п.).
-        configObserver = NotificationCenter.default.addObserver(
-            forName: .AVAudioEngineConfigurationChange,
-            object: engine,
-            queue: .main
-        ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.onConfigurationChange?() }
-        }
-    }
-
-    /// Блок зовётся на звуковом потоке, поэтому собран вне главного актора.
-    private nonisolated func installTap(on input: AVAudioInputNode, format: AVAudioFormat) {
-        // 1024 кадра — ~21 мс при 48 кГц: панели получают уровень ~47 раз в секунду.
-        // На 4096 (~85 мс) реакция на голос заметно запаздывала.
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            let captured = CapturedBuffer(buffer: buffer)
+    private func startSource(for use: AudioSessionController.Use) throws {
+        stopSource()
+        let source = Self.makeSource()
+        guard source.isAllowed else { throw RecorderError.notAllowed }
+        source.onChange = { [weak self] in self?.onConfigurationChange?() }
+        inputFormat = try source.start(for: use) { [weak self] captured in
             self?.queue.async {
                 guard let self, let session = self.session else { return }
                 self.process(buffer: captured.buffer, in: session)
             }
         }
+        self.source = source
     }
 
-    /// Буфер после блока никто, кроме `queue`, не трогает, а сам тип
-    /// `Sendable` не объявлен.
-    private struct CapturedBuffer: @unchecked Sendable {
-        let buffer: AVAudioPCMBuffer
+    private func stopSource() {
+        source?.stop()
+        source = nil
+        inputFormat = nil
+    }
+
+    private static func makeSource() -> any SoundSource {
+        #if DEBUG
+        if VoiceFile.url != nil { return VoiceFile() }
+        #endif
+        return Microphone()
     }
 
     /// Останавливает запись, дожимает хвост конвертера и финализирует WAV.
     /// `speechDuration` — время активной речи (сек) без тишины и пауз.
     func stop() -> (url: URL, duration: TimeInterval, speechDuration: TimeInterval)? {
         isRecording = false
-        if !standby { teardownEngine() }
+        if !standby { stopSource() }
         var result: (url: URL, duration: TimeInterval, speechDuration: TimeInterval)?
         queue.sync {
-            guard let s = session, !s.finished else {
-                session = nil
-                return
-            }
-            s.finished = true
+            guard let s = session else { return }
             drain(s)
             let duration = s.writer.duration
             let speechDuration = s.speechTime
@@ -232,7 +199,7 @@ final class AudioRecorder: StandbyMicrophone {
                 try s.writer.finalize()
                 result = (s.writer.url, duration, speechDuration)
             } catch {
-                NSLog("DOKA: ошибка финализации WAV: \(error.localizedDescription)")
+                systemLog("ошибка финализации WAV: \(error.localizedDescription)")
                 s.writer.cancelAndDelete()
             }
             session = nil
@@ -243,27 +210,12 @@ final class AudioRecorder: StandbyMicrophone {
     /// Отмена: остановить и удалить файл.
     func cancelAndDelete() {
         isRecording = false
-        if !standby { teardownEngine() }
+        if !standby { stopSource() }
         discardSession()
-    }
-
-    private func teardownEngine() {
-        if let configObserver {
-            NotificationCenter.default.removeObserver(configObserver)
-            self.configObserver = nil
-        }
-        guard let engine else { return }
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
-        self.engine = nil
-        inputFormat = nil
-        AudioSessionController.shared.onInterrupted = nil
-        AudioSessionController.shared.onRouteLost = nil
     }
 
     private func discardSession() {
         queue.sync {
-            session?.finished = true
             session?.writer.cancelAndDelete()
             session = nil
         }
@@ -271,8 +223,6 @@ final class AudioRecorder: StandbyMicrophone {
 
     // Выполняется на queue.
     private nonisolated func process(buffer: AVAudioPCMBuffer, in session: Session) {
-        guard !session.finished else { return }
-
         // Уровень: RMS и пик по первому каналу исходного float-буфера.
         if let channel = buffer.floatChannelData?[0] {
             let frames = Int(buffer.frameLength)
@@ -300,8 +250,7 @@ final class AudioRecorder: StandbyMicrophone {
 
                 // Уровень для панелей — своя кривая с быстрым подъёмом.
                 let target = Level.normalize(rms: rms, peak: peak)
-                let response = target > session.smoothedLevel ? Level.attack : Level.release
-                session.smoothedLevel += (target - session.smoothedLevel) * response
+                session.smoothedLevel = session.smoothedLevel.envelope(toward: target)
                 let level = session.smoothedLevel
                 DispatchQueue.main.async { [weak self] in
                     self?.onLevel?(level)

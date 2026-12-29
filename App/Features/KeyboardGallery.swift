@@ -5,9 +5,7 @@ import SwiftUI
 ///   dokactl keyboard
 struct KeyboardGallery: View {
     private let labels = KeyboardPanel.Labels(
-        record: .init(start: L("dictation.start"), stop: L("dictation.stop"), cancel: L("common.cancel"),
-                      transcribing: L("dictation.transcribing")),
-        last: "last", undo: "undo", space: L("dictation.start").count > 7 ? "пробел" : "space",
+        record: .app, last: "last", undo: "undo", space: L("guide.keyboard.space"),
         newLine: "return", delete: "delete", globe: "globe")
 
     var body: some View {

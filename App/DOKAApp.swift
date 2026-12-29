@@ -4,6 +4,7 @@ import SwiftUI
 struct DOKAApp: App {
     @StateObject private var settings = SettingsStore.shared
     @StateObject private var dictation = DictationController.shared
+    @StateObject private var engine = ActiveEngine.shared
     @Environment(\.scenePhase) private var scenePhase
 
     init() {
@@ -16,16 +17,16 @@ struct DOKAApp: App {
             RootView()
                 .environmentObject(settings)
                 .environmentObject(dictation)
+                .environmentObject(engine)
                 .environmentObject(dictation.standby)
                 .tint(DS.accentText)
                 .task {
-                    resumeStandbyIfWanted()
+                    dictation.resumeStandbyIfWanted()
                     TranscriptHistoryStore.shared.resumePendingJobs()
-                    await dictation.prepareActiveEngine()
                 }
-                .onChange(of: settings.engineID) { _, _ in
-                    Task { await dictation.prepareActiveEngine() }
-                }
+                .onChange(of: settings.engineID) { _, _ in Task { await engine.prepare() } }
+                // Движок Apple готовит каждый язык отдельно.
+                .onChange(of: settings.language) { _, _ in Task { await engine.prepare() } }
                 .onOpenURL { url in handle(url) }
         }
         .onChange(of: scenePhase) { _, phase in
@@ -35,47 +36,36 @@ struct DOKAApp: App {
                 SetupStatus.shared.refresh()
                 TextDelivery.retryCopy()
                 if let days = settings.audioRetention.days { HistoryStore.shared.pruneAudio(olderThan: days) }
-                resumeStandbyIfWanted()
-            case .background where !dictation.standby.isActive:
-                // Уход в фон без дежурства — отпускаем движки: на телефоне
-                // память отбирают жёстче, чем на Mac.
-                SpeechEngineFactory.releaseAll()
+                dictation.resumeStandbyIfWanted()
+                // В фоне движок могли отпустить, без подготовки первая
+                // диктовка после возвращения сорвалась бы.
+                Task { await engine.prepare() }
+            case .background:
+                dictation.releaseEnginesIfUnused()
             default:
                 break
             }
         }
     }
 
-    /// Открыть приложение достаточно, чтобы дежурство началось заново.
-    private func resumeStandbyIfWanted() {
-        guard settings.keepAlive else { return }
-        dictation.standby.resume()
-    }
-
     /// Внешнее управление: `doka://dictate` начинает или заканчивает диктовку,
-    /// `doka://stop` — только заканчивает, `doka://standby` включает дежурство,
-    /// его зовёт клавиатура. Пригодно для «Ярлыков» и кнопки
-    /// действия, а в отладочной сборке — ещё и для проверки из скрипта.
+    /// `doka://stop` только заканчивает, `doka://standby` включает дежурство, его
+    /// зовёт клавиатура. В отладочной сборке есть ещё проверки из скрипта.
     private func handle(_ url: URL) {
         switch url.host {
         case "dictate":
             dictation.toggle()
         case "stop":
-            dictation.stopIfRecording()
+            dictation.finishRecording()
         case KeyboardChannel.wakeURL.host:
             dictation.wakeForKeyboard()
         #if DEBUG
         case "selftest":
             let phrase = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "text" })?.value
-                ?? "Проверка связи, раз два три"
-            Task {
-                let result = await SelfTest.run(engineID: settings.engineID, phrase: phrase)
-                NSLog("[DOKA.selftest] %@", result)
-                dictation.reportSelfTest(result)
-            }
+            Task { await dictation.selfTest(phrase: phrase ?? SelfTest.phrase) }
         case "bench":
-            Task { dictation.reportSelfTest(await SelfTest.bench(engineID: settings.engineID)) }
+            Task { await dictation.bench() }
         #endif
         default:
             break

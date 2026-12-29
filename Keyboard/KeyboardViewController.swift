@@ -14,7 +14,7 @@ final class KeyboardViewController: UIInputViewController {
     /// Срок дежурства, на котором DOKA не ответила.
     private var silentStandby: Date?
     /// Последняя вставка, её убирает кнопка отмены.
-    private var inserted: String?
+    private var inserted: KeyboardInsertion?
     private var isOnScreen = false
     /// Клавиатуру открыли глобусом ради текста команды: вставит и уступит
     /// место прежней.
@@ -61,9 +61,6 @@ final class KeyboardViewController: UIInputViewController {
             KeyboardChannel.post(KeyboardChannel.readyName)
         }
         Haptics.isEnabled = shared?.haptics ?? true
-        // Клавиатуру могли убрать или выгрузить, пока шло распознавание.
-        // Берём только ответ на свою просьбу, буфер обмена не читаем.
-        collectReply()
         show()
     }
 
@@ -71,6 +68,14 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         isOnScreen = true
+        // Клавиатуру могли убрать или выгрузить, пока шло распознавание.
+        // Берём только ответ на свою просьбу, буфер обмена не читаем.
+        collectReply()
+        if session.state == .transcribing, !session.followsCommand, mailbox?.pendingRequest == nil {
+            // Ответ опоздал, пока клавиатура была спрятана.
+            handle(.timedOut)
+        }
+        restartTimeout()
         followCommand(justOpened: true)
     }
 
@@ -82,9 +87,20 @@ final class KeyboardViewController: UIInputViewController {
         inserted = nil
     }
 
-    /// Поле или курсор сменились: убирать прежнюю вставку уже нельзя.
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        checkInsertion()
+    }
+
+    override func selectionDidChange(_ textInput: UITextInput?) {
+        super.selectionDidChange(textInput)
+        checkInsertion()
+    }
+
+    /// Поле или курсор сменились: убирать прежнюю вставку уже нельзя.
+    private func checkInsertion() {
+        if inserted?.isGone(document: textDocumentProxy.documentIdentifier,
+                            context: textDocumentProxy.documentContextBeforeInput) == true { inserted = nil }
         show()
     }
 
@@ -127,8 +143,10 @@ final class KeyboardViewController: UIInputViewController {
         }
     }
 
+    /// ЛОВУШКА: спрятанная клавиатура слышит и этот сигнал. Она забрала бы ответ
+    /// и вставила его в никуда.
     private func collectReply() {
-        guard let reply = mailbox?.takeReply() else { return }
+        guard isOnScreen, let reply = mailbox?.takeReply() else { return }
         handle(.reply(reply))
     }
 
@@ -171,8 +189,9 @@ final class KeyboardViewController: UIInputViewController {
         guard let limit = session.timeout else { return }
         timeout = Task { [weak self] in
             try? await Task.sleep(for: .seconds(limit))
-            guard !Task.isCancelled else { return }
-            self?.handle(.timedOut)
+            // Спрятанная не ждёт: ответ заберут, когда её снова откроют.
+            guard !Task.isCancelled, let self, self.isOnScreen else { return }
+            self.handle(.timedOut)
         }
     }
 
@@ -182,7 +201,8 @@ final class KeyboardViewController: UIInputViewController {
         let ready = shared?.smartSpacing == false ? text
             : KeyboardText.joined(text, after: textDocumentProxy.documentContextBeforeInput)
         textDocumentProxy.insertText(ready)
-        inserted = ready
+        inserted = KeyboardInsertion(text: ready, document: textDocumentProxy.documentIdentifier,
+                                     context: textDocumentProxy.documentContextBeforeInput)
     }
 
     private func type(_ text: String) {
@@ -197,16 +217,13 @@ final class KeyboardViewController: UIInputViewController {
         show()
     }
 
-    /// Убирает последнюю вставку, если перед курсором до сих пор она. Поле
-    /// отдаёт не весь текст, поэтому сверяем видимый хвост.
+    /// Убирает последнюю вставку, если перед курсором до сих пор она.
     private func undo() {
-        guard let inserted, let context = textDocumentProxy.documentContextBeforeInput, !context.isEmpty,
-              inserted.hasSuffix(context) || context.hasSuffix(inserted) else {
-            self.inserted = nil
-            return show()
-        }
-        for _ in inserted { textDocumentProxy.deleteBackward() }
-        self.inserted = nil
+        let isThere = inserted?.isStillThere(document: textDocumentProxy.documentIdentifier,
+                                             context: textDocumentProxy.documentContextBeforeInput) ?? false
+        let text = isThere ? inserted?.text ?? "" : ""
+        inserted = nil
+        for _ in text { textDocumentProxy.deleteBackward() }
         show()
     }
 

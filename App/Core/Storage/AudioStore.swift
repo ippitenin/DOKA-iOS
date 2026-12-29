@@ -62,14 +62,16 @@ final class AudioStore: @unchecked Sendable {
             }
             return name
         } catch {
-            NSLog("[AudioStore] кодирование m4a не удалось: \(error.localizedDescription)")
+            systemLog("кодирование m4a не удалось: \(error.localizedDescription)")
             try? FileManager.default.removeItem(at: outURL)
             return nil
         }
     }
 
     /// Удаляет один файл аудио по имени (idempotent, ошибки глушит).
-    func removeFile(named name: String) {
+    /// nil: звука и не было.
+    func removeFile(named name: String?) {
+        guard let name else { return }
         try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
     }
 
@@ -79,10 +81,7 @@ final class AudioStore: @unchecked Sendable {
     }
 
     /// Удаляет все файлы аудио (кнопка «Стереть всё аудио»).
-    func removeAll() {
-        guard let items = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return }
-        for item in items { try? FileManager.default.removeItem(at: dir.appendingPathComponent(item)) }
-    }
+    func removeAll() { pruneOrphans(keeping: []) }
 
     /// Чистка осиротевших файлов: удаляет в `audio/` всё, чьё имя не входит в `keep`.
     /// Вызывается после загрузки истории — убирает файлы, оставшиеся от крашей между

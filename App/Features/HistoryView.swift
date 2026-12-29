@@ -23,7 +23,10 @@ struct HistoryView: View {
 
     var body: some View {
         let records = filtered
-        List(selection: $selection) {
+        // ЛОВУШКА: открытую по ссылке строку список запоминает как выбранную, и
+        // первое нажатие в режиме выбора лишь снимало бы эту отметку. Поэтому
+        // выбор появляется у списка вместе с режимом.
+        List(selection: isSelecting ? $selection : nil) {
             ForEach(HistoryDay.group(records)) { day in
                 Section {
                     ForEach(day.records) { record in row(record) }

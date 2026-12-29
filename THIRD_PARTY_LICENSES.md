@@ -40,4 +40,4 @@ per-source attribution.
 | swift-crypto | 4.5.2 | Apache-2.0 | https://github.com/apple/swift-crypto |
 | yyjson | 0.12.0 | MIT, © 2020 YaoYuan | https://github.com/ibireme/yyjson |
 
-Before the first public build, the app itself has to show these licenses and link to its source code.
+The app shows these licenses and a link to its source code in Settings → About DOKA.

@@ -16,8 +16,12 @@ struct SettingsView: View {
 
     var body: some View {
         CardScroll {
+            Card {
+                link(.guide, L("guide.title"), symbol: "questionmark", color: DS.accent)
+            }
             recognition
             keyboard
+            actionButton
             feedback
             data
             app
@@ -29,7 +33,8 @@ struct SettingsView: View {
             case .engine: EngineView()
             case .language: LanguageView()
             case .about: AboutView()
-            case .quickStart: QuickStartView()
+            case .guide: GuideView()
+            case .actionButton: GuideTopicView(topic: .actionButton)
             }
         }
         .sheet(isPresented: $showSetup) { SetupView() }
@@ -73,8 +78,15 @@ struct SettingsView: View {
             }
             .dsPressable()
             .accessibilityIdentifier("settings.setup")
+        }
+    }
+
+    private var actionButton: some View {
+        Card(header: L("guide.action.title")) {
+            link(.actionButton, L("settings.action.setUp"), symbol: "button.horizontal.top.press.fill", color: DS.Tile.dictionary)
             CardDivider(leading: Self.textEdge)
-            link(.quickStart, L("quickStart.title"), symbol: "bolt.fill", color: DS.Tile.dictionary)
+            CardToggle(title: L("guide.pause.title"), icon: IconTile(symbol: "stopwatch.fill", color: DS.Tile.sound),
+                       help: L("guide.pause.note"), isOn: $settings.stopsOnPause)
         }
     }
 
@@ -111,7 +123,7 @@ struct SettingsView: View {
             CardDivider()
             destructive(L("settings.clearAudio"), .audio)
             CardDivider()
-            destructive(L("settings.clearHistory"), .history).disabled(history.records.isEmpty)
+            destructive(L("settings.clearHistory"), .history).disabled(!history.canClear)
         }
     }
 
@@ -129,8 +141,7 @@ struct SettingsView: View {
 
     // MARK: - Строки
 
-    /// Начало текста после плитки: поле, плитка, промежуток.
-    private static let textEdge = DS.Spacing.cardPadding + 30 + DS.Spacing.m
+    private static let textEdge = Card<EmptyView>.textEdge
 
     private static var appLanguage: String {
         let code = Bundle.main.preferredLocalizations.first ?? "en"
@@ -157,7 +168,7 @@ struct SettingsView: View {
 }
 
 enum SettingsRoute: Hashable {
-    case engine, language, about, quickStart
+    case engine, language, about, guide, actionButton
 }
 
 enum AppVersion {

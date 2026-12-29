@@ -16,7 +16,6 @@ struct RecordButton: View {
     let phase: Phase
     let labels: Labels
     var height: CGFloat = 68
-    var isEnabled = true
     /// Вместо записи открыть приложение: клавиатура будит DOKA. Кнопка та же и
     /// на том же месте, но это `Link`, иначе iOS расширению открыть не даст.
     var wake: (title: String, url: URL)?
@@ -83,7 +82,6 @@ struct RecordButton: View {
     private var startButton: some View {
         Button(action: onStart) { face(labels.start, symbol: "mic.fill") }
         .buttonStyle(RecordPressStyle())
-        .opacity(isEnabled ? 1 : 0.5)
         .accessibilityIdentifier("record.start")
         .onAppear { Haptics.prepare() }
     }

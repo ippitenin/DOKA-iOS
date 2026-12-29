@@ -28,6 +28,7 @@ struct RuleEditor: View {
     let onDelete: (ReplacementRule) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     @FocusState private var focus: Field?
 
     private enum Field { case from, to, sample }
@@ -58,10 +59,11 @@ struct RuleEditor: View {
                     field(L("dictionary.from"), text: $draft.rule.from, prompt: L("dictionary.from.example"), id: .from)
                     field(L("dictionary.to"), text: $draft.rule.to, prompt: L("dictionary.to.example"), id: .to)
                 } footer: {
-                    // Обе подписи в две строки, лист от их смены не дёргается.
+                    // Обе подписи в две строки, лист от их смены не дёргается. На
+                    // самом крупном шрифте важнее дочитать до конца.
                     Text(isDuplicate ? L("dictionary.duplicate") : L("dictionary.to.hint"))
                         .foregroundStyle(isDuplicate ? DS.accentText : Color(uiColor: .secondaryLabel))
-                        .lineLimit(2, reservesSpace: true)
+                        .lineLimit(typeSize.isAccessibilitySize ? 4 : 2, reservesSpace: true)
                 }
                 .dsListRow()
 
