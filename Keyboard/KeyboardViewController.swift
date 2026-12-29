@@ -11,6 +11,8 @@ final class KeyboardViewController: UIInputViewController {
     private var timeout: Task<Void, Never>?
     private let mailbox = KeyboardMailbox.shared
     private let shared = KeyboardShared.shared
+    /// Срок дежурства, на котором DOKA не ответила.
+    private var silentStandby: Date?
     /// Последняя вставка, её убирает кнопка отмены.
     private var inserted: String?
     private lazy var host = UIHostingController(rootView: panel)
@@ -44,6 +46,7 @@ final class KeyboardViewController: UIInputViewController {
         KeyboardChannel.observe(KeyboardChannel.repliedName) { [weak self] in
             self?.collectReply()
         }
+        KeyboardChannel.observe(KeyboardChannel.standbyName) { [weak self] in self?.show() }
     }
 
     override func viewWillAppear(_ animated: Bool) {
@@ -107,6 +110,7 @@ final class KeyboardViewController: UIInputViewController {
             KeyboardChannel.post(KeyboardChannel.cancelName)
         case .cancelRequest:
             mailbox?.cancelRequest()
+            if session.message == .notResponding { silentStandby = shared?.standbyUntil }
             Haptics.play(.error)
         case .insert(let text):
             insert(text)
@@ -171,6 +175,7 @@ final class KeyboardViewController: UIInputViewController {
         return KeyboardPanel(
             phase: phase, message: status.text, tone: status.tone, labels: Self.labels,
             hasLast: shared?.lastText != nil, canUndo: inserted != nil, showsGlobe: needsInputModeSwitchKey,
+            wake: hasFullAccess && !isAwake ? (L("keyboard.wake"), KeyboardChannel.wakeURL) : nil,
             level: { Double(KeyboardLevel.shared?.value ?? 0) },
             actions: .init(start: { [weak self] in self?.start() },
                            stop: { [weak self] in Haptics.play(.stop); self?.handle(.tap) },
@@ -186,6 +191,8 @@ final class KeyboardViewController: UIInputViewController {
                            globe: { [weak self] in self?.advanceToNextInputMode() }))
     }
 
+    private var isAwake: Bool { shared?.isAwake(silent: silentStandby) ?? false }
+
     private var phase: RecordButton.Phase {
         switch session.state {
         case .idle: return .idle
@@ -199,13 +206,12 @@ final class KeyboardViewController: UIInputViewController {
     private var status: (text: String, tone: KeyboardPanel.Tone) {
         guard hasFullAccess else { return (L("keyboard.needsFullAccess"), .warning) }
         switch session.message {
-        case .none, .inserted, .cancelled:
-            guard let until = shared?.standbyUntil else { return (L("keyboard.asleep"), .warning) }
+        case .none, .inserted, .cancelled, .notResponding:
+            guard isAwake, let until = shared?.standbyUntil else { return (L("keyboard.asleep"), .warning) }
             return (L("keyboard.standby", until.formatted(date: .omitted, time: .shortened)), .ready)
         case .starting: return (L("keyboard.starting"), .normal)
         case .recording: return (L("keyboard.recording"), .normal)
         case .transcribing: return (L("keyboard.transcribing"), .normal)
-        case .notResponding: return (L("keyboard.notResponding"), .warning)
         case .noText: return (L("keyboard.noText"), .warning)
         case .failed(let reason): return (reason, .warning)
         }

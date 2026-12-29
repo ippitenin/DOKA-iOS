@@ -108,6 +108,8 @@ struct StepRow<Actions: View>: View {
     let done: Bool
     let title: String
     let subtitle: String
+    /// Что нажать по порядку, видно до выполнения.
+    var steps: [String] = []
     @ViewBuilder var actions: Actions
 
     var body: some View {
@@ -122,11 +124,38 @@ struct StepRow<Actions: View>: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                if !done { actions.padding(.top, DS.Spacing.s) }
+                if !done {
+                    if !steps.isEmpty { NumberedSteps(steps: steps).padding(.top, DS.Spacing.xs) }
+                    actions.padding(.top, DS.Spacing.s)
+                }
             }
             Spacer(minLength: 0)
         }
         .padding(DS.Spacing.cardPadding)
         .animation(DS.Anim.section, value: done)
+    }
+}
+
+/// Действия по порядку: цифра кораллом, текст рядом.
+struct NumberedSteps: View {
+    let steps: [String]
+    var numberWidth: CGFloat = 14
+    var spacing: CGFloat = DS.Spacing.s
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: DS.Spacing.s) {
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: spacing) {
+                    Text("\(index + 1)")
+                        .fontWeight(.semibold)
+                        .monospacedDigit()
+                        .foregroundStyle(DS.accentText)
+                        .frame(minWidth: numberWidth)
+                    Text(step).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .font(.subheadline)
     }
 }

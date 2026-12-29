@@ -8,14 +8,24 @@ import Foundation
 /// - `DOKA_DEMO_DATA`: `empty`, `few` (пять диктовок за сегодня), `many`;
 /// - `DOKA_DEMO_STATE`: `recording`, `transcribing`, `error` сразу при запуске,
 ///   `file`: на странице «Файлы» уже выбран файл, `record`: открыта первая запись;
-/// - `DOKA_DEMO_RESULT`: `error`, если нарисованная диктовка должна сорваться.
+/// - `DOKA_DEMO_RESULT`: `error`, если нарисованная диктовка должна сорваться;
+/// - `DOKA_DEMO_ISLAND`: `standby`, `recording`, `transcribing`, `done`, `failed`,
+///   остров с этим состоянием.
 enum Demo {
     private static let environment = ProcessInfo.processInfo.environment
 
     static let data = environment["DOKA_DEMO_DATA"]
     static let state = environment["DOKA_DEMO_STATE"]
     static let fails = environment["DOKA_DEMO_RESULT"] == "error"
-    static var isOn: Bool { data != nil || state != nil }
+    static let island: DictationActivity.Phase? = switch environment["DOKA_DEMO_ISLAND"] {
+    case "standby": .standby(until: Date().addingTimeInterval(3_300))
+    case "recording": .recording(since: Date().addingTimeInterval(-7))
+    case "transcribing": .transcribing
+    case "done": .done(phrases[1], copied: true)
+    case "failed": .failed(message: L("error.emptyText"))
+    default: nil
+    }
+    static var isOn: Bool { data != nil || state != nil || island != nil }
 
     private static var russian: Bool { Bundle.main.preferredLocalizations.first == "ru" }
     static var text: String { phrases[0] }

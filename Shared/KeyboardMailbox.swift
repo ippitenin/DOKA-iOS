@@ -56,6 +56,10 @@ struct KeyboardMailbox {
         try Data().write(to: readyURL)
     }
 
+    /// Клавиатура пропала из списка: включён ли полный доступ после
+    /// возвращения, она отметит заново.
+    func forgetKeyboard() { remove(readyURL) }
+
     var isKeyboardReady: Bool { FileManager.default.fileExists(atPath: readyURL.path) }
 
     /// Новая просьба. Прошлый ответ, если его не забрали, стирается.

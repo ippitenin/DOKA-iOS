@@ -130,6 +130,7 @@
 "microphone.denied.title" = "No access to the microphone";
 "microphone.denied.message" = "Allow DOKA to use the microphone in Settings to start recording.";
 "setup.card.subtitle" = "Dictate in any app";
+"setup.card.lost" = "Gone from the list. Bring it back";
 "setup.title" = "Welcome to DOKA";
 "setup.subtitle" = "Three steps and you can dictate in any app.";
 "setup.later" = "Later";
@@ -137,8 +138,15 @@
 "setup.microphone.title" = "Microphone";
 "setup.microphone.subtitle" = "To record your voice. Speech is recognized on your iPhone.";
 "setup.keyboard.title" = "Keyboard";
-"setup.keyboard.subtitle" = "In Settings, open Keyboards, turn on DOKA and Allow Full Access. The text can't get from the app to the keyboard without it.";
-"setup.keyboard.open" = "The keyboard is added. Tap the field below and switch to DOKA with the globe key. If this step stays unchecked, turn on Allow Full Access in Settings.";
+"setup.keyboard.subtitle" = "Dictation in any app.";
+"setup.keyboard.step1" = "Tap Keyboards";
+"setup.keyboard.step2" = "Turn on DOKA";
+"setup.keyboard.step3" = "Turn on Allow Full Access, the text can't get through without it";
+"setup.keyboard.check" = "Added. Tap Try It and switch to DOKA with the globe, the step will check itself.";
+"setup.keyboard.try" = "Try It";
+"setup.lost.title" = "Bring the keyboard back";
+"setup.lost.subtitle" = "iOS removed DOKA from the keyboard list. It happens after an update.";
+"setup.lost.note" = "Settings may still show it as on. If so, turn it off and on again.";
 "setup.standby.title" = "Standby";
 "setup.standby.subtitle" = "DOKA keeps the microphone ready so the keyboard starts recording at once. Standby turns off after an hour without dictation.";
 "setup.standby.turnOn" = "Turn on";
@@ -341,3 +349,27 @@
 "files.place.nexara.short" = "Online. Tells speakers apart";
 "settings.smartSpacing" = "Space between dictations";
 "settings.smartSpacing.help" = "When you dictate twice in a row into the same field, a space is added so the words don't run together.";
+
+/* The Dictate command. Widgets have the same keys. */
+"intent.dictate.title" = "Dictate";
+"intent.dictate.description" = "Press once to record, again to recognize speech and copy the text.";
+"intent.stop.title" = "Done";
+"intent.cancel.title" = "Cancel";
+"intent.endStandby.title" = "Turn Off Standby";
+"home.returnHint" = "It's on. Go back to your text";
+"standby.turnOnDoka" = "Turn on DOKA";
+"quickStart.title" = "Quick start";
+"quickStart.intro" = "The Dictate command records without opening DOKA. Press once to record, again to recognize, and the text is on the clipboard.";
+"quickStart.action.title" = "Action button";
+"quickStart.action.note" = "iPhone 15 Pro and later.";
+"quickStart.action.step1" = "Settings → Action Button";
+"quickStart.action.step2" = "Swipe to Shortcut";
+"quickStart.action.step3" = "Choose DOKA → Dictate";
+"quickStart.control.title" = "Control Center";
+"quickStart.control.note" = "The Lock Screen button is added the same way.";
+"quickStart.control.step1" = "Swipe down from the top right corner";
+"quickStart.control.step2" = "Tap + → Add a Control";
+"quickStart.control.step3" = "Choose DOKA → Dictate";
+"quickStart.shortcuts.title" = "Siri and Shortcuts";
+"quickStart.shortcuts.open" = "Open Shortcuts";
+"quickStart.shortcuts.note" = "Tell Siri “Dictate with DOKA” or add the command to your own shortcut.";

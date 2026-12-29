@@ -20,3 +20,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ${DOKA_TRIAL_ID}.keyboard
+  DOKAWidgets:
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: ${DOKA_TRIAL_ID}.widgets

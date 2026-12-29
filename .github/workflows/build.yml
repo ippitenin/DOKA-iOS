@@ -51,7 +51,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .build/SourcePackages
-          key: spm-${{ runner.os }}-${{ hashFiles('project.yml') }}
+          key: spm-${{ runner.os }}-${{ hashFiles('project.yml', 'Package.resolved') }}
 
       - name: Проверки
         run: ./scripts/check.sh

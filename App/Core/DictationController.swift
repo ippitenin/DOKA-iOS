@@ -10,6 +10,9 @@ import UIKit
 /// системные звуки и плавающая панель.
 @MainActor
 final class DictationController: ObservableObject {
+    /// Один на процесс: команда «Диктовать» запускает приложение и без экрана.
+    static let shared = DictationController()
+
     enum State: Equatable {
         case idle
         case recording(startedAt: Date)
@@ -35,9 +38,13 @@ final class DictationController: ObservableObject {
     /// Готовность активного движка. Обновляется по событию, а не из тела вью:
     /// у сетевого движка внутри чтение Keychain, на каждый кадр это дорого.
     @Published private(set) var readiness: EngineReadiness
+    /// DOKA открыли из клавиатуры, чтобы включить дежурство. Экран подсказывает
+    /// вернуться туда, где писали.
+    @Published private(set) var showsReturnHint = false
 
     private let recorder: AudioRecorder
     let standby: StandbyController
+    private let island = LiveActivityController()
     private let settings = SettingsStore.shared
     private let history = HistoryStore.shared
     private let stats = StatsStore.shared
@@ -72,7 +79,12 @@ final class DictationController: ObservableObject {
         }
         // Процесс только запустился, прежний срок уже неправда.
         KeyboardShared.shared?.standbyUntil = nil
-        standby.onChange = { KeyboardShared.shared?.standbyUntil = $0 }
+        standby.onChange = { [weak self] until in
+            KeyboardShared.shared?.standbyUntil = until
+            KeyboardChannel.post(KeyboardChannel.standbyName)
+            guard let self else { return }
+            self.island.update(state: self.state, standbyUntil: until)
+        }
         // Дежурство кончилось в фоне — модель в памяти больше не нужна.
         standby.onEnd = {
             if UIApplication.shared.applicationState == .background { SpeechEngineFactory.releaseAll() }
@@ -99,13 +111,21 @@ final class DictationController: ObservableObject {
             }
         }
         KeyboardChannel.observe(KeyboardChannel.cancelName) { [weak self] in
-            guard let self, self.origin != .inApp else { return }
+            guard let self, self.origin.isKeyboard else { return }
             DebugLog.write("клавиатура отменила диктовку")
             self.cancel()
         }
+        DictationCommandCenter.commands = self
         #if DEBUG
         // Готовый результат на экране диктовки, для scripts/screenshots.sh.
         showDemoState(Demo.state)
+        if let phase = Demo.island {
+            // Показать остров можно, только когда приложение уже на экране.
+            Task {
+                try? await Task.sleep(for: .seconds(1))
+                island.show(phase)
+            }
+        }
         // Отладочный канал: прогон движка на синтезированной речи.
         KeyboardChannel.observe("com.pitenin.doka.debug.selftest") { [weak self] in
             guard let self else { return }
@@ -189,6 +209,18 @@ final class DictationController: ObservableObject {
         finishRecording()
     }
 
+    /// Пришли из клавиатуры включить дежурство. Микрофон включит выход на
+    /// экран: пока идёт открытие, iOS его ещё не даёт.
+    func wakeForKeyboard() {
+        settings.keepAlive = true
+        if UIApplication.shared.applicationState == .active { standby.resume() }
+        showsReturnHint = true
+        Task {
+            try? await Task.sleep(for: .seconds(8))
+            showsReturnHint = false
+        }
+    }
+
     #if DEBUG
     /// Нарисованное состояние для снимков экрана: микрофон не включается,
     /// голос изображает синус.
@@ -246,7 +278,7 @@ final class DictationController: ObservableObject {
             return
         }
         TextDelivery.reportFailure(L("error.cancelled"), origin: origin)
-        if origin == .inApp { Haptics.play(.warning) }
+        feel(.warning, origin)
         transition(to: .idle)
     }
 
@@ -263,7 +295,7 @@ final class DictationController: ObservableObject {
         RecordingPlayer.shared.stop()
         // Толчок до открытия файла, чтобы не попасть в запись. В клавиатуре
         // отдачей занимается она сама: приложение в это время в фоне.
-        if origin == .inApp { Haptics.play(.start) }
+        feel(.start, origin)
         #if DEBUG
         if Demo.isOn {
             transition(to: .recording(startedAt: Date()))
@@ -303,7 +335,7 @@ final class DictationController: ObservableObject {
             return
         }
         SoundPlayer.play(.recordStop)
-        if origin == .inApp { Haptics.play(.stop) }
+        feel(.stop, origin)
 
         guard result.duration >= Self.minDuration else {
             try? FileManager.default.removeItem(at: result.url)
@@ -316,7 +348,10 @@ final class DictationController: ObservableObject {
         let currentOrigin = origin
         transition(to: .transcribing)
         let gen = generation
+        // Без дежурства свёрнутое приложение уснуло бы, не дослушав.
+        let background = UIApplication.shared.beginBackgroundTask(withName: "transcribe")
         transcriptionTask = Task {
+            defer { UIApplication.shared.endBackgroundTask(background) }
             await transcribeAndDeliver(url: result.url, duration: result.duration,
                                        speechDuration: result.speechDuration,
                                        microphone: microphone, origin: currentOrigin,
@@ -376,12 +411,11 @@ final class DictationController: ObservableObject {
             lastText = text
             if settings.saveHistory { KeyboardShared.shared?.lastText = text }
             TextDelivery.deliver(text, origin: origin)
-            if origin == .inApp {
-                copies += 1
-                Haptics.play(.success)
-            }
+            if !origin.isKeyboard { copies += 1 }
+            feel(.success, origin)
+            island.show(text: text, copied: !origin.isKeyboard)
             standby.extend()
-            DebugLog.write("текст отдан, знаков: \(text.count), просила клавиатура: \(origin != .inApp)")
+            DebugLog.write("текст отдан, знаков: \(text.count), просила клавиатура: \(origin.isKeyboard)")
             transition(to: .idle)
         } catch is CancellationError {
             await discard(encodedAudio)
@@ -412,13 +446,25 @@ final class DictationController: ObservableObject {
             // Сессию дежурства этот вызов не трогает.
             AudioSessionController.shared.deactivateIfPossible()
         }
+        island.update(state: newState, standbyUntil: standby.activeUntil)
+    }
+
+    /// Отдача для диктовки из приложения и по команде. В клавиатуре ею
+    /// занимается она сама.
+    private func feel(_ event: Haptics.Event, _ origin: DictationOrigin) {
+        guard !origin.isKeyboard else { return }
+        if UIApplication.shared.applicationState == .background {
+            Haptics.playInBackground(event)
+        } else {
+            Haptics.play(event)
+        }
     }
 
     /// Неудача: ошибку видно на экране, а клавиатура, если просила она, узнаёт
     /// причину и перестаёт ждать.
     private func fail(_ message: String, origin: DictationOrigin) {
         TextDelivery.reportFailure(message, origin: origin)
-        if origin == .inApp { Haptics.play(.error) }
+        feel(.error, origin)
         showError(message)
     }
 
@@ -432,5 +478,62 @@ final class DictationController: ObservableObject {
                 self?.transition(to: .idle)
             }
         }
+    }
+}
+
+// MARK: - Команда «Диктовать»
+
+extension DictationController: DictationCommands {
+    func runDictateCommand(openApp: () async throws -> Void) async throws {
+        DebugLog.write("команда «Диктовать», состояние: \(state), на экране: \(isOnScreen)")
+        switch state {
+        case .recording: await stopCommand()
+        case .transcribing: await transcriptionTask?.value
+        case .idle, .error: try await startByCommand(openApp: openApp)
+        }
+    }
+
+    func stopCommand() async {
+        finishRecording()
+        await transcriptionTask?.value
+        await settle()
+    }
+
+    func cancelCommand() async { cancel() }
+
+    func endStandbyCommand() {
+        settings.keepAlive = false
+        standby.stop()
+    }
+
+    private var isOnScreen: Bool { UIApplication.shared.applicationState != .background }
+
+    private func startByCommand(openApp: () async throws -> Void) async throws {
+        // Приложение могло только что запуститься, движок ещё не поднят.
+        await prepareActiveEngine()
+        // Без острова iOS записи из фона не даст, а про микрофон спросить
+        // можно только на экране.
+        if !isOnScreen, !island.isAllowed || !SetupStatus.shared.microphoneGranted { try await openApp() }
+        startByCommand()
+        guard case .error = state, !isOnScreen else { return }
+        DebugLog.write("из фона запись не началась, открываем DOKA")
+        try await openApp()
+        startByCommand()
+    }
+
+    private func startByCommand() {
+        // Остров раньше микрофона: в фоне iOS проверяет, что он показан.
+        if !isOnScreen { island.show(.recording(since: Date())) }
+        // Микрофон уже разрешён командой, заодно возвращаем дежурство.
+        if settings.keepAlive, !standby.isActive { standby.resume() }
+        startRecording(origin: .command)
+    }
+
+    /// Команда кончилась, и без дежурства iOS усыпит приложение. Сначала даём
+    /// показать итог, иначе он застыл бы на острове.
+    private func settle() async {
+        guard !standby.isActive else { return }
+        await errorDismissTask?.value
+        await island.waitForOutcome()
     }
 }

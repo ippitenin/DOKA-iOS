@@ -3,12 +3,12 @@
 "keyboard.starting" = "Starting…";
 "keyboard.recording" = "Go ahead, speak";
 "keyboard.transcribing" = "Transcribing…";
-"keyboard.notResponding" = "DOKA isn't responding. Open it to start standby again.";
 "keyboard.noText" = "No text arrived. It may be in DOKA history.";
 "keyboard.needsFullAccess" = "Turn on Full Access: Settings → General → Keyboard → Keyboards → DOKA.";
 "keyboard.cancel" = "Cancel recording";
 "keyboard.standby" = "On standby until %@";
-"keyboard.asleep" = "DOKA isn't on standby. Open it and turn the keyboard on.";
+"keyboard.asleep" = "DOKA isn't on standby. Turn it on and come back here.";
+"keyboard.wake" = "Turn on DOKA";
 "keyboard.last" = "Insert last dictation";
 "keyboard.undo" = "Remove inserted text";
 "keyboard.space" = "space";

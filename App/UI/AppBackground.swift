@@ -76,8 +76,21 @@ private struct EdgeGlow: View {
 }
 
 extension View {
-    /// Экран на фирменном фоне: списки и формы внутри становятся прозрачными.
+    /// Экран на фирменном фоне: списки и формы внутри становятся прозрачными,
+    /// края прокрутки мягкими.
     func dsScreen() -> some View { modifier(ScreenModifier()) }
+}
+
+extension View {
+    /// Крупный текст тает, заходя под шапку: сквозь размытие он спорил бы с
+    /// заголовком экрана.
+    func fadesUnderTitle() -> some View {
+        visualEffect { content, proxy in
+            let top = proxy.frame(in: .scrollView(axis: .vertical)).minY
+            // Гаснет на своей высоте: у двух строк нижняя видна дольше.
+            return content.opacity(Double(min(1, max(0, 1 + top / max(28, proxy.size.height)))))
+        }
+    }
 }
 
 private struct ScreenModifier: ViewModifier {
@@ -86,6 +99,9 @@ private struct ScreenModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
+            // Содержимое плавно уходит в размытие под шапкой и над панелью
+            // вкладок. Сама iOS выбирала здесь жёсткий край с чертой.
+            .scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
             .background { AppBackground(isAnimated: visible).ignoresSafeArea() }
             .onAppear { visible = true }
             .onDisappear { visible = false }

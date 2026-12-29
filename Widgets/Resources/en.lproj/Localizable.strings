@@ -1,0 +1,19 @@
+/* Commands. The app has the same keys: iOS reads the names from both. */
+"intent.dictate.title" = "Dictate";
+"intent.dictate.description" = "Press once to record, again to recognize speech and copy the text.";
+"intent.stop.title" = "Done";
+"intent.cancel.title" = "Cancel";
+"intent.endStandby.title" = "Turn Off Standby";
+
+/* Dynamic Island and the Lock Screen. */
+"island.standby" = "DOKA on standby";
+"island.until" = "until %@";
+"island.turnOff" = "Turn Off";
+"island.recording" = "Recording";
+"island.transcribing" = "Transcribing…";
+"island.transcribing.note" = "The text will be here in a moment";
+"island.copied" = "Copied";
+"island.done" = "Done";
+"island.failed" = "Didn't work";
+"island.asleep" = "DOKA is asleep";
+"island.asleep.note" = "Open DOKA to put it back on standby";

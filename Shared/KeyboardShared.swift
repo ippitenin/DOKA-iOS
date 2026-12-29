@@ -20,6 +20,13 @@ struct KeyboardShared {
         nonmutating set { defaults.set(newValue, forKey: Key.standbyUntil) }
     }
 
+    /// Услышит ли DOKA просьбу. Если iOS выгрузила её без предупреждения, срок
+    /// ещё идёт, а отвечать некому: `silent` это срок, на котором она смолчала.
+    func isAwake(silent: Date?) -> Bool {
+        guard let until = standbyUntil else { return false }
+        return until != silent
+    }
+
     /// Вставляется только по нажатию на кнопку.
     var lastText: String? {
         get { defaults.string(forKey: Key.lastText).flatMap { $0.isEmpty ? nil : $0 } }

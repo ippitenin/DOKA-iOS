@@ -1,0 +1,19 @@
+/* Команды. Те же ключи есть у приложения: iOS берёт названия и там, и тут. */
+"intent.dictate.title" = "Диктовать";
+"intent.dictate.description" = "Первое нажатие начинает запись, второе распознаёт речь и копирует текст.";
+"intent.stop.title" = "Готово";
+"intent.cancel.title" = "Отмена";
+"intent.endStandby.title" = "Выключить дежурство";
+
+/* Остров и экран блокировки. */
+"island.standby" = "DOKA дежурит";
+"island.until" = "до %@";
+"island.turnOff" = "Выключить";
+"island.recording" = "Идёт запись";
+"island.transcribing" = "Распознаю…";
+"island.transcribing.note" = "Текст появится через мгновение";
+"island.copied" = "Скопировано";
+"island.done" = "Готово";
+"island.failed" = "Не вышло";
+"island.asleep" = "DOKA спит";
+"island.asleep.note" = "Откройте DOKA, и она снова начнёт дежурить";

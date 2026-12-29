@@ -3,12 +3,12 @@
 "keyboard.starting" = "Включаю запись…";
 "keyboard.recording" = "Говорите";
 "keyboard.transcribing" = "Распознаю…";
-"keyboard.notResponding" = "DOKA не отвечает. Откройте её, дежурство начнётся заново.";
 "keyboard.noText" = "Текст не пришёл. Возможно, он есть в истории DOKA.";
 "keyboard.needsFullAccess" = "Включите полный доступ: Настройки → Основные → Клавиатура → Клавиатуры → DOKA.";
 "keyboard.cancel" = "Отменить запись";
 "keyboard.standby" = "Дежурит до %@";
-"keyboard.asleep" = "DOKA не дежурит. Откройте её и включите клавиатуру.";
+"keyboard.asleep" = "DOKA не дежурит. Включите её и вернитесь сюда.";
+"keyboard.wake" = "Включить DOKA";
 "keyboard.last" = "Вставить последнюю диктовку";
 "keyboard.undo" = "Убрать вставленное";
 "keyboard.space" = "пробел";

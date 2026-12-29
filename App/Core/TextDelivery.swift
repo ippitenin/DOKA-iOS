@@ -4,8 +4,15 @@ import UIKit
 /// Кто попросил диктовку: от этого зависит, куда вернётся текст.
 enum DictationOrigin: Equatable {
     case inApp
+    /// Команда «Диктовать»: кнопка действия, Пункт управления, остров.
+    case command
     /// Номер просьбы из `KeyboardMailbox`; nil — отладочный запуск без ящика.
     case keyboard(request: UUID?)
+
+    var isKeyboard: Bool {
+        if case .keyboard = self { return true }
+        return false
+    }
 }
 
 /// Куда уходит распознанный текст. Единственная точка, где расходятся два
@@ -13,11 +20,11 @@ enum DictationOrigin: Equatable {
 /// Весь остальной автомат у них общий.
 @MainActor
 enum TextDelivery {
-    /// Диктовка в приложении кладёт текст в буфер обмена, диктовка с
-    /// клавиатуры — в ящик, буфер пользователя она не трогает.
+    /// Диктовка в приложении и по команде кладёт текст в буфер обмена, диктовка
+    /// с клавиатуры — в ящик, буфер пользователя она не трогает.
     static func deliver(_ text: String, origin: DictationOrigin) {
         switch origin {
-        case .inApp:
+        case .inApp, .command:
             UIPasteboard.general.setItems(
                 [["public.utf8-plain-text": text]],
                 options: [.expirationDate: Date().addingTimeInterval(300)]
@@ -28,7 +35,7 @@ enum TextDelivery {
     }
 
     static func confirmStart(origin: DictationOrigin) {
-        guard origin != .inApp else { return }
+        guard origin.isKeyboard else { return }
         KeyboardChannel.post(KeyboardChannel.startedName)
     }
 

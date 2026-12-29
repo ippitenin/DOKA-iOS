@@ -1,7 +1,7 @@
 # Third-party licenses
 
 DOKA for iPhone is licensed under [GPL-3.0](LICENSE). The components below keep their own
-licenses. Versions of Swift packages come from the resolved Xcode project, tinyasr and its
+licenses. Versions of Swift packages are pinned in [`Package.resolved`](Package.resolved), tinyasr and its
 models are pinned in [`scripts/tinyasr.sh`](scripts/tinyasr.sh).
 
 ## tinyasr

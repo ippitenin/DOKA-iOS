@@ -9,23 +9,32 @@ struct SetupView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var sample = ""
     @FocusState private var isTrying: Bool
+    private static let field = "try"
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DS.Spacing.stack) {
-                    header
-                    steps
-                    tryIt
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: DS.Spacing.stack) {
+                        header
+                        steps
+                        tryIt.id(Self.field)
+                    }
+                    .padding(.horizontal, DS.Spacing.screen)
+                    .padding(.bottom, DS.Spacing.xl)
                 }
-                .padding(.horizontal, DS.Spacing.screen)
-                .padding(.bottom, DS.Spacing.xl)
+                .task(id: isTrying) {
+                    // Клавиатура выезжает треть секунды, до того страница
+                    // подъехала бы под неё.
+                    guard isTrying, (try? await Task.sleep(for: .milliseconds(350))) != nil else { return }
+                    withAnimation(DS.Anim.section) { proxy.scrollTo(Self.field, anchor: .bottom) }
+                }
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaBar(edge: .bottom) {
                 // Пока открыта клавиатура, кнопка накрывала бы поле пробы.
-                if setup.isComplete, !isTrying {
+                if setup.keyboard == .ready, setup.microphoneGranted, !isTrying {
                     Button { dismiss() } label: { Text(L("common.done")).frame(maxWidth: .infinity) }
                         .dsProminentButton()
                         .padding(.horizontal, DS.Spacing.screen)
@@ -45,10 +54,11 @@ struct SetupView: View {
         VStack(spacing: DS.Spacing.s) {
             DokaBrandLogo(size: 84)
                 .padding(.bottom, DS.Spacing.s)
-            Text(L("setup.title"))
+            Text(setup.keyboard == .lost ? L("setup.lost.title") : L("setup.title"))
                 .font(.title.bold())
                 .multilineTextAlignment(.center)
-            Text(L("setup.subtitle"))
+                .fadesUnderTitle()
+            Text(setup.keyboard == .lost ? L("setup.lost.subtitle") : L("setup.subtitle"))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -68,12 +78,7 @@ struct SetupView: View {
                 .controlSize(.small)
             }
             CardDivider()
-            StepRow(done: setup.keyboardReady, title: L("setup.keyboard.title"),
-                    subtitle: setup.keyboardAdded ? L("setup.keyboard.open") : L("setup.keyboard.subtitle")) {
-                Button(L("common.openSettings")) { SystemSettings.open() }
-                    .dsProminentButton()
-                    .controlSize(.small)
-            }
+            keyboard
             CardDivider()
             StepRow(done: settings.keepAlive, title: L("setup.standby.title"), subtitle: L("setup.standby.subtitle")) {
                 Button(L("setup.standby.turnOn")) {
@@ -83,6 +88,32 @@ struct SetupView: View {
                 .dsProminentButton()
                 .controlSize(.small)
                 .disabled(!setup.microphoneGranted)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var keyboard: some View {
+        if setup.keyboardAdded {
+            StepRow(done: setup.keyboard == .ready, title: L("setup.keyboard.title"),
+                    subtitle: setup.keyboard == .ready ? L("setup.keyboard.subtitle") : L("setup.keyboard.check")) {
+                HStack(spacing: DS.Spacing.s) {
+                    Button(L("setup.keyboard.try")) { isTrying = true }
+                        .dsProminentButton()
+                        .accessibilityIdentifier("setup.tryButton")
+                    Button(L("tab.settings")) { SystemSettings.open() }
+                        .dsSecondaryButton()
+                }
+                .controlSize(.small)
+            }
+        } else {
+            StepRow(done: false, title: L("setup.keyboard.title"),
+                    subtitle: setup.keyboard == .lost ? L("setup.lost.note") : L("setup.keyboard.subtitle"),
+                    steps: [L("setup.keyboard.step1"), L("setup.keyboard.step2"), L("setup.keyboard.step3")]) {
+                Button(L("common.openSettings")) { SystemSettings.open() }
+                    .dsProminentButton()
+                    .controlSize(.small)
+                    .accessibilityIdentifier("setup.openSettings")
             }
         }
     }

@@ -70,6 +70,43 @@ final class ScreenWalk: XCTestCase {
         shot("тест-печати")
     }
 
+    /// Содержимое посреди прокрутки: видно, как оно уходит под шапку и под
+    /// панель вкладок.
+    func testEdges() {
+        for (index, name) in [(1, "история"), (2, "файлы"), (3, "словарь"), (4, "дашборд")] {
+            tab(index)
+            scrollHalfway()
+            shot("край-\(name)")
+        }
+        tab(0)
+        app.element("home.settings").tap()
+        scrollHalfway()
+        shot("край-настройки")
+        app.element("settings.setup").tap()
+        _ = app.element("setup.try").appears()
+        scrollHalfway()
+        shot("край-первые-шаги")
+    }
+
+    func testSetup() {
+        for keyboard in ["none", "lost", "added"] {
+            app = DemoApp.launch(data: environment["DOKA_DATA"] ?? "few", keyboard: keyboard, language: environment["DOKA_LANG"] ?? "ru")
+            shot("главная-\(keyboard)")
+            app.element("home.settings").tap()
+            app.element("settings.setup").tap()
+            _ = app.element("setup.try").appears()
+            shot("первые-шаги-\(keyboard)")
+        }
+        app.element("setup.tryButton").tap()
+        shot("первые-шаги-проба")
+    }
+
+    private func scrollHalfway() {
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)),
+                   withVelocity: .slow, thenHoldForDuration: 0.2)
+    }
+
     func testSettings() {
         app.element("home.settings").tap()
         shot("настройки")
@@ -78,6 +115,11 @@ final class ScreenWalk: XCTestCase {
         back()
         app.element("settings.language").tap()
         shot("язык")
+        back()
+        app.element("settings.quickStart").tap()
+        shot("быстрый-запуск")
+        app.swipeUp()
+        shot("быстрый-запуск-низ")
         back()
         app.swipeUp()
         shot("настройки-низ")

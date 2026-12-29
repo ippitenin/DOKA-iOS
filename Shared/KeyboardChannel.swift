@@ -17,8 +17,16 @@ enum KeyboardChannel {
     /// Приложение сообщает: в ящике ответ, текст или причина неудачи.
     static let repliedName = "com.pitenin.doka.dictation.replied"
 
+    /// Дежурство началось, продлилось или закончилось. Открытая клавиатура сразу
+    /// меняет «Диктовать» на «Включить DOKA» и обратно.
+    static let standbyName = "com.pitenin.doka.standby"
+
     /// Клавиатура впервые открылась с полным доступом.
     static let readyName = "com.pitenin.doka.keyboard.ready"
+
+    /// Этот адрес клавиатура открывает, когда DOKA не дежурит. Срабатывает
+    /// только `Link`: открыть его кодом iOS расширению не даёт.
+    static let wakeURL = URL(string: "doka://standby")!
 
     private static var handlers: [String: () -> Void] = [:]
 
