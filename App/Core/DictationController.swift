@@ -126,7 +126,8 @@ final class DictationController: ObservableObject {
     /// Готовит активный движок: качает языковые ассеты или модель, прогревает.
     /// Зовётся при старте приложения и при смене движка в настройках —
     /// без этого Apple-движок навсегда остаётся в состоянии «проверяю».
-    func prepareActiveEngine() async {
+    /// Whisper весит 1,6 ГБ, поэтому качается только по кнопке (`download`).
+    func prepareActiveEngine(download: Bool = false) async {
         var engine = SpeechEngineFactory.engine(for: settings.engineID)
         readiness = engine.readiness
 
@@ -147,6 +148,15 @@ final class DictationController: ObservableObject {
         }
 
         if case .ready = readiness { return }
+        if case .needsDownload = readiness, engine.id == .whisperKit, !download { return }
+        // Ход загрузки движок сам не публикует, поэтому спрашиваем его.
+        let progress = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(300))
+                readiness = engine.readiness
+            }
+        }
+        defer { progress.cancel() }
         try? await engine.prepare()
         readiness = engine.readiness
     }

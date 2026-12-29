@@ -22,6 +22,7 @@
 
 /* Языки распознавания */
 "lang.auto" = "Автоопределение";
+"lang.auto.short" = "Авто";
 "lang.ru" = "Русский";
 "lang.en" = "Английский";
 "lang.uk" = "Украинский";
@@ -69,12 +70,11 @@
 "transcribe.async.interrupted" = "Прервано перезапуском приложения";
 
 /* iOS: движки распознавания */
-"engine.tinyasr" = "tinyasr (на устройстве)";
-"engine.tinyasr.note" = "Русский, английский, украинский. Работает без сети.";
+"engine.tinyasr" = "tinyasr";
 "error.tinyasrLanguage" = "tinyasr понимает русский, английский и украинский. Для другого языка выберите другой движок.";
-"engine.nexara" = "Nexara (сеть)";
-"engine.apple" = "Apple (на устройстве)";
-"engine.whisper" = "Whisper (на устройстве)";
+"engine.nexara" = "Nexara";
+"engine.apple" = "Apple";
+"engine.whisper" = "Whisper";
 "error.engineNotReady" = "Движок распознавания не готов";
 "error.modelNotDownloaded" = "Модель не скачана";
 "error.needsIOS26" = "Нужна iOS 26 или новее";
@@ -83,17 +83,16 @@
 "error.busy" = "DOKA занята другой диктовкой";
 "error.tooShort" = "Слишком короткая запись";
 "error.cancelled" = "Диктовка отменена";
-"settings.engine" = "Движок распознавания";
-"settings.language" = "Язык распознавания";
+"settings.engine" = "Движок";
+"settings.language" = "Язык речи";
 "settings.apiKey" = "Ключ Nexara";
-"settings.apiKeySave" = "Сохранить";
 "settings.apiKeySaved" = "Ключ сохранён";
 "tab.settings" = "Настройки";
 "common.ready" = "Готово к работе";
 "common.download" = "Скачать";
 "common.preparing" = "Подготовка…";
 "settings.silenceRemoval" = "Удалять тишину";
-"settings.sounds" = "Звуковые сигналы";
+"settings.sounds" = "Звуки";
 "common.downloading" = "Скачивается языковая модель…";
 "error.localeUnsupported" = "Этот язык не поддерживается движком Apple";
 "error.appleSpeechUnavailable" = "Системное распознавание недоступно (нет в симуляторе, нужна iOS 26 на устройстве)";
@@ -116,8 +115,6 @@
 "files.running" = "Распознаю файл…";
 "files.help" = "Аудио или видео. Распознавание идёт через сетевой сервис, поэтому нужен ключ. В историю диктовок результат не попадает.";
 "settings.saveHistory" = "Сохранять историю";
-"settings.version" = "Версия";
-"settings.keyboardHint" = "Клавиатура DOKA включается в Настройках iOS: Основные → Клавиатура → Клавиатуры → Новые клавиатуры. Ей нужен полный доступ, иначе она не сможет получить распознанный текст.";
 
 /* Главная и первые шаги */
 "common.copied" = "Скопировано";
@@ -259,3 +256,42 @@
 "audioRetention.day14" = "14 дней";
 "audioRetention.day30" = "30 дней";
 "audioRetention.forever" = "Всегда";
+
+/* Настройки и «О DOKA» */
+"engine.tinyasr.about" = "На телефоне, без сети. Русский, английский, украинский.";
+"engine.nexara.about" = "Через интернет, нужен ключ. Различает спикеров в файлах.";
+"engine.apple.about" = "На телефоне. Русского языка нет.";
+"engine.whisper.about" = "На телефоне, почти 100 языков. Загрузка 1,6 ГБ.";
+"engine.status" = "Состояние";
+"engine.needsKey" = "Введите ключ ниже";
+"settings.recognition" = "Распознавание";
+"settings.language.tinyasr" = "tinyasr понимает русский, английский и украинский. Для других языков выберите другой движок.";
+"settings.keyboard" = "Клавиатура";
+"settings.setup" = "Первые шаги";
+"settings.setup.done" = "Готово";
+"settings.setup.needed" = "Не закончены";
+"settings.feedback" = "Звук и вибрация";
+"settings.sounds.help" = "Сигнал в конце записи и при ошибке. В начале записи звука нет, чтобы он не попал в микрофон.";
+"settings.haptics" = "Вибрация";
+"settings.haptics.help" = "Лёгкий отклик на начало и конец записи, готовый текст, отмену и ошибку.";
+"settings.data" = "Данные";
+"settings.saveAudio" = "Сохранять звук";
+"settings.saveAudio.help" = "Диктовки можно будет переслушать в истории. Звук хранится только на телефоне.";
+"settings.audioRetention" = "Хранить звук";
+"settings.clearAudio" = "Стереть весь звук";
+"settings.clearAudio.message" = "Звук всех диктовок удалится, тексты останутся. Вернуть его будет нельзя.";
+"settings.clearHistory" = "Очистить историю";
+"settings.clearHistory.message" = "Все диктовки удалятся вместе со звуком. Вернуть их будет нельзя. Статистика останется.";
+"settings.app" = "Приложение";
+"settings.appLanguage" = "Язык приложения";
+"settings.apiKey.placeholder" = "Вставьте ключ";
+"settings.apiKey.help" = "Ключ хранится в Связке ключей этого телефона.";
+"settings.silenceRemoval.help" = "Паузы вырезаются перед распознаванием: так быстрее и меньше выдуманных слов.";
+"about.title" = "О DOKA";
+"about.tagline" = "Голосовая диктовка для iPhone";
+"about.version" = "Версия %@ (%@)";
+"about.license.doka" = "Лицензия DOKA, GPL-3.0";
+"about.license.thirdParty" = "Чужие библиотеки";
+"about.license.tinyasr" = "Разрешение tinyasr";
+"about.source" = "Исходный код";
+"about.license.note" = "DOKA бесплатная, код открыт. Его можно изучать, менять и распространять на условиях GPL-3.0.";

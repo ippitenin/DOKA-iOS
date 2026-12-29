@@ -22,6 +22,7 @@
 
 /* Transcription languages */
 "lang.auto" = "Auto-detect";
+"lang.auto.short" = "Auto";
 "lang.ru" = "Russian";
 "lang.en" = "English";
 "lang.uk" = "Ukrainian";
@@ -69,12 +70,11 @@
 "transcribe.async.interrupted" = "Interrupted by an app relaunch";
 
 /* iOS: движки распознавания */
-"engine.tinyasr" = "tinyasr (on device)";
-"engine.tinyasr.note" = "Russian, English, Ukrainian. Works offline.";
+"engine.tinyasr" = "tinyasr";
 "error.tinyasrLanguage" = "tinyasr understands Russian, English and Ukrainian. Choose another engine for other languages.";
-"engine.nexara" = "Nexara (cloud)";
-"engine.apple" = "Apple (on-device)";
-"engine.whisper" = "Whisper (on-device)";
+"engine.nexara" = "Nexara";
+"engine.apple" = "Apple";
+"engine.whisper" = "Whisper";
 "error.engineNotReady" = "Speech engine is not ready";
 "error.modelNotDownloaded" = "Model is not downloaded";
 "error.needsIOS26" = "Requires iOS 26 or newer";
@@ -83,17 +83,16 @@
 "error.busy" = "DOKA is busy with another dictation";
 "error.tooShort" = "Recording is too short";
 "error.cancelled" = "Dictation cancelled";
-"settings.engine" = "Speech engine";
-"settings.language" = "Recognition language";
+"settings.engine" = "Engine";
+"settings.language" = "Speech language";
 "settings.apiKey" = "Nexara key";
-"settings.apiKeySave" = "Save";
 "settings.apiKeySaved" = "Key saved";
 "tab.settings" = "Settings";
 "common.ready" = "Ready";
 "common.download" = "Download";
 "common.preparing" = "Preparing…";
-"settings.silenceRemoval" = "Trim silence";
-"settings.sounds" = "Sound cues";
+"settings.silenceRemoval" = "Remove silence";
+"settings.sounds" = "Sounds";
 "common.downloading" = "Downloading language model…";
 "error.localeUnsupported" = "Apple engine does not support this language";
 "error.appleSpeechUnavailable" = "System speech recognition is unavailable (not in Simulator, needs iOS 26 on device)";
@@ -116,8 +115,6 @@
 "files.running" = "Transcribing…";
 "files.help" = "Audio or video. Runs through the cloud service, so a key is required. Results do not go into dictation history.";
 "settings.saveHistory" = "Keep history";
-"settings.version" = "Version";
-"settings.keyboardHint" = "Enable the DOKA keyboard in iOS Settings: General → Keyboard → Keyboards → Add New Keyboard. It needs Full Access, otherwise it cannot receive the transcribed text.";
 
 /* Главная и первые шаги */
 "common.copied" = "Copied";
@@ -259,3 +256,42 @@
 "audioRetention.day14" = "14 days";
 "audioRetention.day30" = "30 days";
 "audioRetention.forever" = "Forever";
+
+/* Настройки и «О DOKA» */
+"engine.tinyasr.about" = "On your iPhone, no network. Russian, English, Ukrainian.";
+"engine.nexara.about" = "Over the internet, needs a key. Tells speakers apart in files.";
+"engine.apple.about" = "On your iPhone. No Russian.";
+"engine.whisper.about" = "On your iPhone, almost 100 languages. 1.6 GB download.";
+"engine.status" = "Status";
+"engine.needsKey" = "Enter your key below";
+"settings.recognition" = "Recognition";
+"settings.language.tinyasr" = "tinyasr understands Russian, English and Ukrainian. Pick another engine for other languages.";
+"settings.keyboard" = "Keyboard";
+"settings.setup" = "First steps";
+"settings.setup.done" = "Done";
+"settings.setup.needed" = "Not finished";
+"settings.feedback" = "Sound and vibration";
+"settings.sounds.help" = "A cue at the end of a recording and on errors. There is no start sound so that it doesn't get into the microphone.";
+"settings.haptics" = "Vibration";
+"settings.haptics.help" = "A light tap when a recording starts and stops, when the text is ready, on cancel and on errors.";
+"settings.data" = "Data";
+"settings.saveAudio" = "Save audio";
+"settings.saveAudio.help" = "You'll be able to play dictations back in History. Audio stays on your iPhone.";
+"settings.audioRetention" = "Keep audio";
+"settings.clearAudio" = "Erase all audio";
+"settings.clearAudio.message" = "Audio of all dictations will be deleted, the texts will stay. You can't undo this.";
+"settings.clearHistory" = "Clear history";
+"settings.clearHistory.message" = "All dictations will be deleted together with their audio. You can't undo this. Your stats will stay.";
+"settings.app" = "App";
+"settings.appLanguage" = "App language";
+"settings.apiKey.placeholder" = "Paste your key";
+"settings.apiKey.help" = "The key is stored in the Keychain on this iPhone.";
+"settings.silenceRemoval.help" = "Pauses are cut before recognition: it's faster and makes up fewer words.";
+"about.title" = "About DOKA";
+"about.tagline" = "Voice dictation for iPhone";
+"about.version" = "Version %@ (%@)";
+"about.license.doka" = "DOKA license, GPL-3.0";
+"about.license.thirdParty" = "Third-party libraries";
+"about.license.tinyasr" = "tinyasr permission";
+"about.source" = "Source code";
+"about.license.note" = "DOKA is free and its code is open. You can study, change and share it under GPL-3.0.";

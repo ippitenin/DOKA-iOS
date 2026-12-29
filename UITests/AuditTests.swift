@@ -32,6 +32,14 @@ final class AuditTests: XCTestCase {
 
     func testDashboard() throws { try audit(section(4), "дашборд") }
 
+    func testSettings() throws {
+        let app = DemoApp.launch()
+        app.element("home.settings").tap()
+        try audit(app, "настройки")
+        app.element("settings.engine").tap()
+        try audit(app, "движок")
+    }
+
     private func section(_ index: Int) -> XCUIApplication {
         let app = DemoApp.launch()
         app.tabBars.buttons.element(boundBy: index).tap()
