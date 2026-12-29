@@ -43,8 +43,7 @@ struct HistoryView: View {
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
         .environment(\.editMode, $editMode)
-        // Всегда на виду: появляясь, поле сдвигало бы список.
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: L("history.search"))
+        .searchable(text: $query, prompt: L("history.search"))
         .overlay {
             if history.records.isEmpty {
                 EmptyState(symbol: "waveform", text: L("history.empty"))
