@@ -1,8 +1,18 @@
 #!/bin/bash
 # Сборка, установка и запуск на подключённом iPhone одной командой.
-# Подпись — команда компании; новое устройство Xcode сам регистрирует в профиле.
+#
+#   scripts/device.sh         подпись командой компании. Телефон должен быть в её
+#                             списке устройств, добавляет его владелец аккаунта
+#   scripts/device.sh trial   пробная DOKA рядом с основной, подпись личной
+#                             командой на 7 дней (project.trial.yml)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+SPEC=project.yml PROJECT=DOKA BUNDLE=com.pitenin.doka DERIVED=.build-device SIGNING=()
+if [ "${1:-}" = "trial" ]; then
+  SPEC=project.trial.yml PROJECT=DOKA-trial BUNDLE=com.pitenin.doka.trial DERIVED=.build-trial
+  SIGNING=(-allowProvisioningDeviceRegistration)
+fi
 
 # Первый спаренный физический iPhone, либо явно заданный UDID.
 DEVICE="${DOKA_DEVICE:-$(xcrun devicectl list devices --json-output /dev/stdout 2>/dev/null \
@@ -19,11 +29,11 @@ for d in devices:
 [ -n "$DEVICE" ] || { echo "iPhone не найден: подключи по кабелю и нажми «Доверять»"; exit 1; }
 
 ./scripts/tinyasr.sh
-xcodegen generate >/dev/null
-xcodebuild -project DOKA.xcodeproj -scheme DOKA -destination "id=$DEVICE" \
-  -derivedDataPath .build-device -allowProvisioningUpdates build 2>&1 \
+xcodegen generate --spec "$SPEC" >/dev/null
+xcodebuild -project "$PROJECT.xcodeproj" -scheme DOKA -destination "id=$DEVICE" \
+  -derivedDataPath "$DERIVED" -allowProvisioningUpdates ${SIGNING[@]+"${SIGNING[@]}"} build 2>&1 \
   | grep -E "error:|warning:.*DOKA-iOS|BUILD" | sort -u
 
 xcrun devicectl device install app --device "$DEVICE" \
-  .build-device/Build/Products/Debug-iphoneos/DOKA.app
-xcrun devicectl device process launch --device "$DEVICE" com.pitenin.doka
+  "$DERIVED/Build/Products/Debug-iphoneos/DOKA.app"
+xcrun devicectl device process launch --device "$DEVICE" "$BUNDLE"
