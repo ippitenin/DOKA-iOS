@@ -430,7 +430,12 @@
 "dictation.transcribing" = "Transcribing…";
 "dictation.copied" = "Text copied to clipboard";
 "dictation.keepAlive" = "Standby for keyboard";
-"dictation.keepAliveHelp" = "Keeps the app alive in the background so the DOKA keyboard can start dictation. Uses battery.";
+"dictation.keepAliveHelp" = "While standby is on, the microphone is active and an orange dot shows at the top of the screen. Audio between dictations is not saved. Standby turns off after an hour without dictation; open DOKA to turn it back on.";
+"dictation.standbyUntil" = "On standby until %@";
+"dictation.standbyFailed" = "Microphone unavailable, standby is off";
+"error.busy" = "DOKA is busy with another dictation";
+"error.tooShort" = "Recording is too short";
+"error.cancelled" = "Dictation cancelled";
 "settings.engine" = "Speech engine";
 "settings.language" = "Recognition language";
 "settings.apiKey" = "Nexara key";

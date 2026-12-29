@@ -4,7 +4,7 @@ import SwiftUI
 struct DictationView: View {
     @EnvironmentObject private var dictation: DictationController
     @EnvironmentObject private var settings: SettingsStore
-    @State private var keepAliveFailed = false
+    @EnvironmentObject private var standby: StandbyController
 
     var body: some View {
         VStack(spacing: 28) {
@@ -34,6 +34,7 @@ struct DictationView: View {
             Toggle(isOn: keepAliveBinding) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("dictation.keepAlive"))
+                    if settings.keepAlive { standbyStatus }
                     Text(L("dictation.keepAliveHelp"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -49,14 +50,23 @@ struct DictationView: View {
             get: { settings.keepAlive },
             set: { enabled in
                 settings.keepAlive = enabled
-                do {
-                    try AudioSessionController.shared.setKeepAlive(enabled)
-                } catch {
-                    settings.keepAlive = false
-                    keepAliveFailed = true
-                }
+                if enabled { standby.resume() } else { standby.stop() }
             }
         )
+    }
+
+    /// Переключатель — желание, эта строка — что происходит на самом деле.
+    @ViewBuilder
+    private var standbyStatus: some View {
+        if let until = standby.activeUntil {
+            Text(String(format: L("dictation.standbyUntil"), until.formatted(date: .omitted, time: .shortened)))
+                .font(.caption)
+                .foregroundStyle(.green)
+        } else {
+            Text(L("dictation.standbyFailed"))
+                .font(.caption)
+                .foregroundStyle(.orange)
+        }
     }
 
     /// Состояние движка показываем отдельно от состояния диктовки: пока

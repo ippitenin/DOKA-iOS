@@ -1,7 +1,9 @@
 "keyboard.dictate" = "Dictate";
 "keyboard.stop" = "Stop";
-"keyboard.recording" = "Recording — speak now";
+"keyboard.starting" = "Starting…";
+"keyboard.recording" = "Recording — speak";
 "keyboard.transcribing" = "Transcribing…";
 "keyboard.inserted" = "Done";
-"keyboard.noResult" = "No result. Open DOKA and turn on standby.";
-"keyboard.failed" = "Transcription failed";
+"keyboard.notResponding" = "DOKA is not responding. Open it and check that standby for keyboard is on.";
+"keyboard.noText" = "No text arrived. It may be in DOKA history.";
+"keyboard.needsFullAccess" = "Turn on Full Access: Settings → General → Keyboard → Keyboards → DOKA.";

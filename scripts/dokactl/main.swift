@@ -5,7 +5,7 @@ import Foundation
 // упирается в системный диалог подтверждения, который скриптом не нажать.
 // Собирается под симулятор и запускается через `xcrun simctl spawn booted`.
 let names = [
-    "dictate": "com.pitenin.doka.dictation.request",
+    "dictate": "com.pitenin.doka.debug.dictate",
     "stop": "com.pitenin.doka.dictation.stop",
     "selftest": "com.pitenin.doka.debug.selftest",
     "bench": "com.pitenin.doka.debug.bench",

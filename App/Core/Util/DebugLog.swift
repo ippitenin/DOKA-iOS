@@ -11,6 +11,7 @@ enum DebugLog {
     private static var heartbeat: DispatchSourceTimer?
     private static let formatter: DateFormatter = {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "HH:mm:ss.SSS"
         return formatter
     }()

@@ -9,6 +9,7 @@ include: [project.yml]
 settings:
   base:
     DEVELOPMENT_TEAM: ${DOKA_TRIAL_TEAM}
+    DOKA_APP_GROUP: group.com.pitenin.doka.trial
 
 targets:
   DOKA:

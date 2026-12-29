@@ -6,41 +6,46 @@ import UIKit
 final class KeyboardViewController: UIInputViewController {
 
     private let statusLabel = UILabel()
-    private var isRecording = false
-    private var lastInsertedChangeCount = -1
+    private var session = KeyboardSession()
+    private var timeout: Task<Void, Never>?
+    private let mailbox = KeyboardMailbox.shared
 
     override func viewDidLoad() {
         super.viewDidLoad()
         buildUI()
 
-        KeyboardChannel.observe(KeyboardChannel.doneName) { [weak self] in
-            self?.setRecording(false)
-            self?.insertResult(attempt: 0)
+        KeyboardChannel.observe(KeyboardChannel.startedName) { [weak self] in
+            // Чужая запись (например, запущенная в самом приложении) нас не касается.
+            guard let self, self.mailbox?.pendingRequest != nil else { return }
+            self.handle(.started)
         }
-        KeyboardChannel.observe(KeyboardChannel.failedName) { [weak self] in
-            self?.setRecording(false)
-            self?.status(Self.L("keyboard.failed"))
+        KeyboardChannel.observe(KeyboardChannel.repliedName) { [weak self] in
+            self?.collectReply()
         }
     }
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        // Запасной путь: расширение могло быть выгружено, пока шла диктовка,
-        // и сигнал ловить было некому. Тогда о готовности говорит буфер.
-        insertResult(attempt: 0, silentIfEmpty: true)
+        // Клавиатуру могли убрать или выгрузить, пока шло распознавание.
+        // Берём только ответ на свою просьбу, буфер обмена не читаем.
+        collectReply()
+        show()
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        handle(.hidden)
     }
 
     // MARK: - Действия
 
     @objc private func tapMicrophone() {
-        if isRecording {
-            KeyboardChannel.post(KeyboardChannel.stopName)
-            status(Self.L("keyboard.transcribing"))
-        } else {
-            lastInsertedChangeCount = UIPasteboard.general.changeCount
-            KeyboardChannel.post(KeyboardChannel.requestName)
-            setRecording(true)
+        // Без полного доступа общая папка закрыта на запись.
+        guard hasFullAccess else {
+            statusLabel.text = Self.L("keyboard.needsFullAccess")
+            return
         }
+        handle(.tap)
     }
 
     @objc private func tapNextKeyboard() {
@@ -51,37 +56,70 @@ final class KeyboardViewController: UIInputViewController {
         textDocumentProxy.deleteBackward()
     }
 
-    // MARK: - Вставка
+    // MARK: - Диктовка
 
-    /// Буфер отдаётся другому процессу не мгновенно — читаем с повторами.
-    /// Дедупликация по номеру изменения: сигнал и запасная проверка могут
-    /// сработать оба, и без неё текст вставляется дважды.
-    private func insertResult(attempt: Int, silentIfEmpty: Bool = false) {
-        let changeCount = UIPasteboard.general.changeCount
-        if changeCount != lastInsertedChangeCount,
-           let text = UIPasteboard.general.string, !text.isEmpty {
-            lastInsertedChangeCount = changeCount
+    private func collectReply() {
+        guard let reply = mailbox?.takeReply() else { return }
+        handle(.reply(reply))
+    }
+
+    private func handle(_ event: KeyboardSession.Event) {
+        let before = session.state
+        let command = session.handle(event)
+        switch command {
+        case .sendRequest:
+            do {
+                guard let mailbox else { throw CocoaError(.fileNoSuchFile) }
+                try mailbox.placeRequest()
+                KeyboardChannel.post(KeyboardChannel.requestName)
+            } catch {
+                _ = session.handle(.reply(.failure(Self.L("keyboard.needsFullAccess"))))
+            }
+        case .sendStop:
+            KeyboardChannel.post(KeyboardChannel.stopName)
+        case .cancelRequest:
+            mailbox?.cancelRequest()
+        case .insert(let text):
             textDocumentProxy.insertText(text)
-            status(Self.L("keyboard.inserted"))
-            return
+        case nil:
+            break
         }
-        guard attempt < KeyboardChannel.pasteboardPollAttempts else {
-            if !silentIfEmpty { status(Self.L("keyboard.noResult")) }
-            return
+        if session.state != before { restartTimeout() }
+        show()
+    }
+
+    private func restartTimeout() {
+        timeout?.cancel()
+        guard let limit = session.timeout else { return }
+        timeout = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(limit))
+            guard !Task.isCancelled else { return }
+            self?.handle(.timedOut)
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + KeyboardChannel.pasteboardPollInterval) { [weak self] in
-            self?.insertResult(attempt: attempt + 1, silentIfEmpty: silentIfEmpty)
+    }
+
+    private func show() {
+        let recording = session.state == .recording
+        micButton.configuration?.title = recording ? Self.L("keyboard.stop") : Self.L("keyboard.dictate")
+        micButton.configuration?.image = UIImage(systemName: recording ? "stop.fill" : "mic.fill")
+        micButton.isEnabled = session.state == .idle || recording
+        statusLabel.text = text(for: session.message)
+    }
+
+    private func text(for message: KeyboardSession.Message) -> String {
+        switch message {
+        case .none: return ""
+        case .starting: return Self.L("keyboard.starting")
+        case .recording: return Self.L("keyboard.recording")
+        case .transcribing: return Self.L("keyboard.transcribing")
+        case .inserted: return Self.L("keyboard.inserted")
+        case .notResponding: return Self.L("keyboard.notResponding")
+        case .noText: return Self.L("keyboard.noText")
+        case .failed(let reason): return reason
         }
     }
 
     // MARK: - UI
-
-    private func setRecording(_ recording: Bool) {
-        isRecording = recording
-        micButton.configuration?.title = recording ? Self.L("keyboard.stop") : Self.L("keyboard.dictate")
-        micButton.configuration?.image = UIImage(systemName: recording ? "stop.fill" : "mic.fill")
-        status(recording ? Self.L("keyboard.recording") : "")
-    }
 
     private lazy var micButton: UIButton = {
         var config = UIButton.Configuration.filled()
@@ -110,6 +148,7 @@ final class KeyboardViewController: UIInputViewController {
         statusLabel.font = .preferredFont(forTextStyle: .footnote)
         statusLabel.textColor = .secondaryLabel
         statusLabel.textAlignment = .center
+        statusLabel.numberOfLines = 0
 
         let row = UIStackView(arrangedSubviews: [next, micButton, delete])
         row.spacing = 10
@@ -130,12 +169,8 @@ final class KeyboardViewController: UIInputViewController {
         ])
     }
 
-    private func status(_ text: String) {
-        statusLabel.text = text
-    }
-
     /// Свой минимальный L(): ядро приложения расширению недоступно,
-    /// а строк здесь пять штук.
+    /// а строк здесь немного.
     private static func L(_ key: String) -> String {
         NSLocalizedString(key, bundle: Bundle(for: KeyboardViewController.self), comment: "")
     }

@@ -1,0 +1,70 @@
+import Foundation
+
+/// Диктовка глазами клавиатуры, без экрана и сигналов. Клавиатура не видит,
+/// жива ли DOKA, поэтому запись показывает только после подтверждения, а
+/// молчание приложения через заданное время превращает в понятное сообщение.
+struct KeyboardSession: Equatable {
+    enum State: Equatable {
+        case idle, starting, recording, transcribing
+    }
+
+    enum Event: Equatable {
+        case tap
+        /// Приложение подтвердило: запись пошла.
+        case started
+        case reply(KeyboardMailbox.Reply)
+        case timedOut
+        /// Клавиатуру убрали с экрана.
+        case hidden
+    }
+
+    enum Command: Equatable {
+        case sendRequest, sendStop, cancelRequest
+        case insert(String)
+    }
+
+    enum Message: Equatable {
+        case none, starting, recording, transcribing, inserted
+        case notResponding, noText
+        case failed(String)
+    }
+
+    private(set) var state: State = .idle
+    private(set) var message: Message = .none
+
+    /// Сколько ждать в текущем состоянии; nil — без ограничения.
+    var timeout: TimeInterval? {
+        switch state {
+        case .starting: return 1.5
+        case .transcribing: return 30
+        case .idle, .recording: return nil
+        }
+    }
+
+    mutating func handle(_ event: Event) -> Command? {
+        switch (event, state) {
+        case (.tap, .idle):
+            return move(to: .starting, .starting, .sendRequest)
+        case (.tap, .recording), (.hidden, .recording), (.hidden, .starting):
+            return move(to: .transcribing, .transcribing, .sendStop)
+        case (.started, .starting), (.started, .idle):
+            return move(to: .recording, .recording, nil)
+        case (.reply(.text(let text)), _):
+            return move(to: .idle, .inserted, .insert(text))
+        case (.reply(.failure(let reason)), _):
+            return move(to: .idle, .failed(reason), nil)
+        case (.timedOut, .starting):
+            return move(to: .idle, .notResponding, .cancelRequest)
+        case (.timedOut, .transcribing):
+            return move(to: .idle, .noText, .cancelRequest)
+        case (.tap, _), (.started, _), (.timedOut, _), (.hidden, _):
+            return nil
+        }
+    }
+
+    private mutating func move(to state: State, _ message: Message, _ command: Command?) -> Command? {
+        self.state = state
+        self.message = message
+        return command
+    }
+}

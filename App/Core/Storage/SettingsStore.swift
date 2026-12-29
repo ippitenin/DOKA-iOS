@@ -72,9 +72,9 @@ final class SettingsStore: ObservableObject {
         didSet { defaults.set(saveHistory, forKey: Keys.saveHistory) }
     }
 
-    /// Режим дежурства: приложение держит аудиосессию и остаётся живым в фоне,
-    /// чтобы слышать просьбы клавиатуры. Без него диктовка работает только
-    /// внутри приложения — разбудить его из расширения нечем.
+    /// Желание дежурить для клавиатуры. Сам микрофон держит `StandbyController`.
+    /// Без дежурства диктовка работает только внутри приложения — разбудить
+    /// его из расширения нечем.
     @Published var keepAlive: Bool {
         didSet { defaults.set(keepAlive, forKey: Keys.keepAlive) }
     }
