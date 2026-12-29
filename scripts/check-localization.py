@@ -17,7 +17,7 @@ BUNDLES = {
     "Клавиатура": ("Keyboard/Resources", ["Keyboard"]),
 }
 # Ключи, которые код собирает на ходу: L("transcribe.detail.\(rawValue)").
-DYNAMIC_PREFIXES = ("transcribe.detail.", "transcribe.diarizeSetting.")
+DYNAMIC_PREFIXES = ("transcribe.detail.", "transcribe.diarizeSetting.", "audioRetention.")
 
 ENTRY = re.compile(r'^"((?:[^"\\]|\\.)+)"\s*=\s*"((?:[^"\\]|\\.)*)";', re.M)
 PLACEHOLDER = re.compile(r"%[0-9.$]*(?:@|ld|lu|d|f|s)")

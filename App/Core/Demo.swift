@@ -69,6 +69,14 @@ enum Demo {
         }
     }
 
+    static var rules: [ReplacementRule] {
+        guard data != "empty" else { return [] }
+        return [("фигма", "Figma"), ("эй пи ай", "API"), ("пул реквест", "pull request"), ("дока", "DOKA"),
+                ("дизайн система с длинным названием", "Дизайн-система Axiom 2.0"), ("э-э", "")].enumerated().map { index, pair in
+            ReplacementRule(from: pair.0, to: pair.1, enabled: index != 3)
+        }
+    }
+
     private static var stats: StatsSnapshot {
         var snapshot = StatsSnapshot()
         snapshot.seededFromHistory = true
