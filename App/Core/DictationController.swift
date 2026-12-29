@@ -87,6 +87,8 @@ final class DictationController: ObservableObject {
             }
         }
         #if DEBUG
+        // Готовый результат на экране диктовки, для scripts/screenshots.sh.
+        lastText = ProcessInfo.processInfo.environment["DOKA_DEMO_TEXT"]
         // Отладочный канал: прогон движка на синтезированной речи.
         KeyboardChannel.observe("com.pitenin.doka.debug.selftest") { [weak self] in
             guard let self else { return }

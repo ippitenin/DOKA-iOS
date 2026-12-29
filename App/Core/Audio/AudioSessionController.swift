@@ -10,7 +10,7 @@ import Foundation
 /// Дежурство (`StandbyController`) держит сессию и микрофон между диктовками:
 /// без этого процесс засыпает в фоне и перестаёт слышать просьбы клавиатуры,
 /// а разбудить его оттуда нечем — `openURL` из расширения на iOS 26 не работает
-/// (проверено спайком, см. spike/RESULTS.md).
+/// (проверено, подробности в CLAUDE.md).
 final class AudioSessionController {
     static let shared = AudioSessionController()
 
