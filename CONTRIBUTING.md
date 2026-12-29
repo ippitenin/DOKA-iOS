@@ -11,6 +11,7 @@ Tools and first build are described in [README.md](README.md#build-from-source).
 ```bash
 ./scripts/dev.sh                 # build and run in the simulator
 ./scripts/check.sh               # everything GitHub checks on a pull request
+./scripts/ui-check.sh            # taps, accessibility and end-to-end dictation on three iPhones
 ./scripts/device.sh trial        # install on your iPhone, signed with Signing.local
 ```
 
@@ -21,9 +22,12 @@ Architecture and known traps are in [CLAUDE.md](CLAUDE.md), in Russian. Please r
 
 `./scripts/check.sh` runs in under a minute on Apple silicon after the first build:
 
-1. syntax of `.strings` and property lists, then `check-localization.py`: the same keys in Russian and English, no dead or missing ones;
+1. syntax of `.strings` and property lists, then `check-localization.py` (the same keys in Russian and English, no dead or missing ones) and `check-shortcut.py` (the signed shortcuts are intact);
 2. a build without warnings in our own code. Run it with `--clean` before a pull request, otherwise only rebuilt files are checked;
-3. all tests, including real tinyasr recognition in the simulator.
+3. all unit tests, including dictation from the tap to the text: a voice from a file replaces the microphone, and tinyasr recognizes it for real.
+
+If your change is visible on screen, also run `./scripts/ui-check.sh`. It taps through the app on three iPhone sizes,
+checks that nothing jumps, and dictates with the Russian voice of your Mac. GitHub does not run these tests.
 
 The simulator cannot check the microphone, the keyboard in other apps or background work. Go through the affected
 areas in [SMOKE.md](SMOKE.md) on a real iPhone and list them in the pull request.
