@@ -107,7 +107,8 @@ struct KeyboardMailbox {
     func takeReply() -> Reply? {
         guard let envelope: Envelope = read(replyURL) else { return nil }
         guard now().timeIntervalSince(envelope.date) <= Self.textLifetime else {
-            remove(replyURL)
+            // Вместе с просьбой: ждать по ней больше нечего.
+            cancelRequest()
             return nil
         }
         guard let request: Request = read(requestURL), request.id == envelope.id else { return nil }

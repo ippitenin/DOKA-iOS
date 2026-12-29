@@ -171,7 +171,7 @@ final class DictationController: ObservableObject {
         transition(to: .recording(startedAt: Date()))
         standby.extend()
         // Модель грузится, пока человек говорит, и текст не ждёт её в конце.
-        Task { try? await engine.current.prepare() }
+        engine.warmUp()
     }
 
     func finishRecording() {

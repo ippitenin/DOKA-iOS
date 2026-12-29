@@ -123,7 +123,7 @@ struct SettingsView: View {
             CardDivider()
             destructive(L("settings.clearAudio"), .audio)
             CardDivider()
-            destructive(L("settings.clearHistory"), .history).disabled(history.records.isEmpty)
+            destructive(L("settings.clearHistory"), .history).disabled(!history.canClear)
         }
     }
 

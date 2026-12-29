@@ -29,6 +29,17 @@ final class HistoryStoreTests: XCTestCase {
         XCTAssertEqual(HistoryStore(folder: folder).records.map(\.text), ["Новая"])
     }
 
+    /// «Очистить историю» стирает и отложенное: тексты в нём те же.
+    func testClearErasesBrokenCopyToo() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "[{".write(to: folder.appendingPathComponent("history.json"), atomically: true, encoding: .utf8)
+        let store = HistoryStore(folder: folder)
+        XCTAssertTrue(store.canClear)
+        store.clear()
+        XCTAssertFalse(store.canClear)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("history.broken.json").path))
+    }
+
     func testForgetsDeletedTexts() {
         let store = HistoryStore(folder: folder)
         let first = store.add(text: "Первая", duration: 1, language: "ru")

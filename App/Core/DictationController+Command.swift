@@ -48,6 +48,8 @@ extension DictationController: DictationCommands {
         guard case .error = state, !isOnScreen else { return }
         DebugLog.write("из фона запись не началась, открываем DOKA")
         try await openApp()
+        // После неудачи в фоне движок отпустили.
+        await engine.prepare()
         guard !state.isBusy else { return }
         startByCommand()
     }

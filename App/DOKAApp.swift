@@ -25,6 +25,8 @@ struct DOKAApp: App {
                     TranscriptHistoryStore.shared.resumePendingJobs()
                 }
                 .onChange(of: settings.engineID) { _, _ in Task { await engine.prepare() } }
+                // Движок Apple готовит каждый язык отдельно.
+                .onChange(of: settings.language) { _, _ in Task { await engine.prepare() } }
                 .onOpenURL { url in handle(url) }
         }
         .onChange(of: scenePhase) { _, phase in

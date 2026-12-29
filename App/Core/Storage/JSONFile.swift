@@ -11,12 +11,20 @@ struct JSONFile {
     var hasBrokenCopy: Bool { FileManager.default.fileExists(atPath: broken.path) }
 
     func read<Value: Decodable>(_ type: Value.Type = Value.self) -> Value? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        if let value = try? JSONDecoder().decode(type, from: data) { return value }
-        try? FileManager.default.removeItem(at: broken)
+        if let value = decode(type) { return value }
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        forgetBrokenCopy()
         try? FileManager.default.moveItem(at: url, to: broken)
         return nil
     }
+
+    /// То же, но нечитаемый файл остаётся на месте: его удалят вместе с записью.
+    func decode<Value: Decodable>(_ type: Value.Type) -> Value? {
+        (try? Data(contentsOf: url)).flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    /// Человек стёр всё, и отложенное тоже.
+    func forgetBrokenCopy() { try? FileManager.default.removeItem(at: broken) }
 
     @discardableResult
     func write(_ value: some Encodable) -> Bool {

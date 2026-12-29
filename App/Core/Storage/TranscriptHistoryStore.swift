@@ -183,7 +183,7 @@ final class TranscriptHistoryStore: ObservableObject {
 
     func transcript(_ id: UUID) async -> StoredTranscript? {
         let file = body(id)
-        return await Task.detached(priority: .userInitiated) { file.read(StoredTranscript.self) }.value
+        return await Task.detached(priority: .userInitiated) { file.decode(StoredTranscript.self) }.value
     }
 
     func audioURL(_ id: UUID) -> URL? {

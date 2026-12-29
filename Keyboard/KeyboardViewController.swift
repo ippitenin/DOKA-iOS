@@ -71,6 +71,10 @@ final class KeyboardViewController: UIInputViewController {
         // Клавиатуру могли убрать или выгрузить, пока шло распознавание.
         // Берём только ответ на свою просьбу, буфер обмена не читаем.
         collectReply()
+        if session.state == .transcribing, !session.followsCommand, mailbox?.pendingRequest == nil {
+            // Ответ опоздал, пока клавиатура была спрятана.
+            handle(.timedOut)
+        }
         restartTimeout()
         followCommand(justOpened: true)
     }
@@ -95,8 +99,8 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Поле или курсор сменились: убирать прежнюю вставку уже нельзя.
     private func checkInsertion() {
-        if inserted?.isStillThere(document: textDocumentProxy.documentIdentifier,
-                                  context: textDocumentProxy.documentContextBeforeInput) == false { inserted = nil }
+        if inserted?.isGone(document: textDocumentProxy.documentIdentifier,
+                            context: textDocumentProxy.documentContextBeforeInput) == true { inserted = nil }
         show()
     }
 
@@ -215,8 +219,9 @@ final class KeyboardViewController: UIInputViewController {
 
     /// Убирает последнюю вставку, если перед курсором до сих пор она.
     private func undo() {
-        checkInsertion()
-        guard let text = inserted?.text else { return }
+        let isThere = inserted?.isStillThere(document: textDocumentProxy.documentIdentifier,
+                                             context: textDocumentProxy.documentContextBeforeInput) ?? false
+        let text = isThere ? inserted?.text ?? "" : ""
         inserted = nil
         for _ in text { textDocumentProxy.deleteBackward() }
         show()

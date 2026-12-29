@@ -89,6 +89,14 @@ struct KeyboardInsertion: Equatable {
         _ = isStillThere(document: document, context: context)
     }
 
+    /// Точно ли вставки больше нет. Пока поле не показало её ни разу, сомнение в
+    /// её пользу: оно просто ещё не обновилось.
+    mutating func isGone(document: UUID, context now: String?) -> Bool {
+        guard document == self.document else { return true }
+        let isThere = isStillThere(document: document, context: now)
+        return !isThere && context != nil
+    }
+
     /// На месте ли вставка. Поле отдаёт не весь текст, а только хвост, поэтому
     /// длинную сверяем по видимой части.
     mutating func isStillThere(document: UUID, context now: String?) -> Bool {

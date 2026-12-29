@@ -68,24 +68,30 @@ extension DictationController {
     /// экран: пока идёт открытие, iOS его ещё не даёт. Обещать «включено» можно,
     /// только когда он правда включился.
     func wakeForKeyboard() {
-        // Адрес может открыть и чужая страница, а кнопка есть только в клавиатуре.
+        // Адрес может открыть и чужая страница, а кнопка есть только в
+        // клавиатуре. Её могли добавить, пока DOKA была свёрнута.
+        SetupStatus.shared.refresh()
         guard SetupStatus.shared.keyboardAdded else { return }
         settings.keepAlive = true   // `setStandby` здесь рано: микрофона ещё нет
         wake = .waiting
         Task {
-            for _ in 0..<50 where !standby.isActive {
-                if UIApplication.shared.applicationState == .active { resumeStandbyIfWanted() }
-                if standby.isActive || SetupStatus.shared.microphone == .denied { break }
+            for _ in 0..<50 where UIApplication.shared.applicationState != .active {
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            guard standby.isActive else {
-                wake = .none
-                if !state.isBusy { fail(L("microphone.denied.title"), origin: .inApp) }
-                return
+            guard await SetupStatus.shared.requestMicrophone() else { return failWake(L("microphone.denied.title")) }
+            for attempt in 0..<4 where !standby.isActive {
+                if attempt > 0 { try? await Task.sleep(for: .seconds(1)) }
+                resumeStandbyIfWanted()
             }
+            guard standby.isActive else { return failWake(L("error.recordingStartFailed")) }
             wake = .ready
             try? await Task.sleep(for: .seconds(8))
             wake = .none
         }
+    }
+
+    private func failWake(_ reason: String) {
+        wake = .none
+        if !state.isBusy { fail(reason, origin: .inApp) }
     }
 }

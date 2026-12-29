@@ -92,11 +92,15 @@ final class HistoryStore: ObservableObject {
         KeyboardShared.shared?.lastText = nil
     }
 
+    /// Есть ли что стирать. Отложенный нечитаемый журнал в списке не виден, а
+    /// тексты в нём лежат.
+    var canClear: Bool { !records.isEmpty || journal.hasBrokenCopy }
+
     func clear() {
         forget(nil)
-        let names = records.compactMap(\.audioFileName)
         records.removeAll()
-        AudioStore.shared.removeFiles(named: names)
+        journal.forgetBrokenCopy()
+        AudioStore.shared.removeAll()
         save()
     }
 

@@ -61,6 +61,7 @@ final class KeyboardMailboxTests: XCTestCase {
         try mailbox.reply(to: id, with: .text("давно"))
         time += KeyboardMailbox.textLifetime + 1
         XCTAssertNil(mailbox.takeReply())
+        XCTAssertNil(mailbox.pendingRequest, "по просроченной просьбе ждать нечего")
         time -= KeyboardMailbox.textLifetime + 1
         XCTAssertNil(mailbox.takeReply(), "просроченный ответ стирается насовсем")
     }

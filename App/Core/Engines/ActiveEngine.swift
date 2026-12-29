@@ -41,11 +41,7 @@ final class ActiveEngine: ObservableObject {
         if case .ready = readiness { return }
         if engine.needsConsentToDownload, !download { return }
 
-        let preparation = preparations[engine.id] ?? Task {
-            try? await engine.prepare()
-            preparations[engine.id] = nil
-        }
-        preparations[engine.id] = preparation
+        let preparation = preparation(of: engine)
         // Ход загрузки движок сам не публикует, поэтому спрашиваем его. Всегда
         // выбранный: пока один готовится, человек мог перейти на другой.
         let progress = Task {
@@ -57,6 +53,21 @@ final class ActiveEngine: ObservableObject {
         await preparation.value
         progress.cancel()
         refresh()
+    }
+
+    /// Загрузить модель, пока человек говорит: у готового движка она может ещё
+    /// лежать на диске.
+    func warmUp() { _ = preparation(of: current) }
+
+    private func preparation(of engine: any SpeechEngine) -> Task<Void, Never> {
+        if let running = preparations[engine.id] { return running }
+        let task = Task {
+            try? await engine.prepare()
+            preparations[engine.id] = nil
+            refresh()
+        }
+        preparations[engine.id] = task
+        return task
     }
 
     /// Движок может быть недоступен на этом устройстве: системного нет в

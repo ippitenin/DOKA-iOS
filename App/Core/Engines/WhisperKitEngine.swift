@@ -56,8 +56,16 @@ final class WhisperKitEngine: SpeechEngine {
         )
         let task = loading ?? Task { try await WhisperKit(config) }
         loading = task
-        defer { loading = nil }
-        whisperKit = try await task.value
+        do {
+            let model = try await task.value
+            // Пока грузилась, её могли отпустить: в память она уже не нужна.
+            if loading == task { whisperKit = model }
+        } catch {
+            if loading == task { loading = nil }
+            throw error
+        }
+        if loading == task { loading = nil }
+        guard whisperKit != nil else { throw CancellationError() }
         #endif
     }
 
@@ -96,5 +104,6 @@ final class WhisperKitEngine: SpeechEngine {
 
     func release() {
         whisperKit = nil   // модель держит порядка гигабайта — отпускаем сразу
+        loading = nil
     }
 }

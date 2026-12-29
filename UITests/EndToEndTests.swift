@@ -68,4 +68,19 @@ final class EndToEndTests: XCTestCase {
         XCTAssertTrue(has("ссылку", in: app.element("transcript.segment")), app.element("transcript.segment").label)
         XCTAssertTrue(app.element("player.toggle").exists)
     }
+
+    /// Кнопка «Включить DOKA» в клавиатуре открывает этот адрес. Без клавиатуры
+    /// в списке он ничего не делает: его мог открыть кто угодно.
+    func testWakeFromKeyboardStartsStandby() {
+        let wake = URL(string: "doka://standby")!
+        let stranger = DemoApp.launch(data: "empty", keyboard: "none", environment: ["DOKA_VOICE": voice])
+        stranger.open(wake)
+        XCTAssertFalse(stranger.staticTexts["Включено. Возвращайтесь к тексту"].appears(within: 3))
+
+        let app = DemoApp.launch(data: "empty", environment: ["DOKA_VOICE": voice])
+        app.open(wake)
+        XCTAssertTrue(app.staticTexts["Включено. Возвращайтесь к тексту"].appears())
+        let status = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Дежурит до'")).firstMatch
+        XCTAssertTrue(status.appears(), "дежурство не включилось")
+    }
 }

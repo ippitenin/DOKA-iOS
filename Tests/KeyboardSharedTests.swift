@@ -98,6 +98,15 @@ final class KeyboardSharedTests: XCTestCase {
         XCTAssertTrue(long.isStillThere(document: field, context: "Вторая фраза."))
     }
 
+    /// Сигнал о смене курсора приходит раньше, чем поле покажет вставку.
+    func testStaleFieldDoesNotForgetInsertion() {
+        var inserted = insertion("Да.", context: "Привет! ")
+        XCTAssertFalse(inserted.isGone(document: field, context: "Привет! "))
+        XCTAssertFalse(inserted.isGone(document: field, context: "Привет! Да."))
+        XCTAssertTrue(inserted.isGone(document: field, context: "Привет! Да. И"))
+        XCTAssertTrue(inserted.isGone(document: UUID(), context: "Привет! Да."))
+    }
+
     func testInsertionIsGoneAfterTyping() {
         var inserted = insertion("Да.", context: "Да.")
         XCTAssertFalse(inserted.isStillThere(document: field, context: "Да. И"))
