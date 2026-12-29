@@ -52,8 +52,9 @@ final class DictationFlowTests: XCTestCase {
 
     private func settle() async throws { try await wait("покоя") { dictation.state == .idle } }
 
-    /// Фраза длится около двух секунд, голос идёт вдесятеро быстрее.
-    private func speak() async throws { try await Task.sleep(for: .milliseconds(450)) }
+    /// Ждём саму фразу: за отведённое время голос на занятом сервере
+    /// договорить не успевал, и распознавать было нечего.
+    private func speak() async throws { try await wait("конца фразы") { VoiceFile.isSpoken } }
 
     private func assertHeard(_ text: String?, file: StaticString = #filePath, line: UInt = #line) {
         let text = text ?? ""
