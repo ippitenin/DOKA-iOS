@@ -7,11 +7,21 @@ import Foundation
 final class SetupStatus: ObservableObject {
     static let shared = SetupStatus()
 
+    enum Keyboard: Equatable {
+        /// Её ещё не добавляли.
+        case missing
+        /// Была в списке и пропала. iOS убирает её сама, когда приложение
+        /// обновилось, а в Настройках «Полный доступ» ещё показан включённым.
+        case lost
+        case added
+        /// Добавлена и хоть раз открылась с полным доступом. Спросить о нём
+        /// систему нельзя, поэтому клавиатура отмечается сама.
+        case ready
+    }
+
     @Published private(set) var microphone: AVAudioApplication.recordPermission = .undetermined
-    @Published private(set) var keyboardAdded = false
-    /// Клавиатура хоть раз открылась с полным доступом. Спросить об этом
-    /// систему нельзя, поэтому клавиатура отмечается сама.
-    @Published private(set) var keyboardReady = false
+    @Published private(set) var keyboard: Keyboard = .missing
+    private static let wasAddedKey = "keyboardWasAdded"
 
     private init() {
         KeyboardChannel.observe(KeyboardChannel.readyName) { [weak self] in self?.refresh() }
@@ -19,6 +29,7 @@ final class SetupStatus: ObservableObject {
     }
 
     var microphoneGranted: Bool { microphone == .granted }
+    var keyboardAdded: Bool { keyboard == .added || keyboard == .ready }
     /// Клавиатура добавлена. Полный доступ она проверяет сама и сама же о нём
     /// просит, поэтому снова предлагать настройку из-за него не нужно.
     var isComplete: Bool { microphoneGranted && keyboardAdded }
@@ -28,15 +39,29 @@ final class SetupStatus: ObservableObject {
         #if DEBUG
         if Demo.isOn { microphone = .granted }
         #endif
-        keyboardAdded = Self.isKeyboardAdded(Bundle.main.bundleIdentifier ?? "",
-                                             enabled: UserDefaults.standard.stringArray(forKey: "AppleKeyboards") ?? [])
+        let isAdded = Self.isKeyboardAdded(Bundle.main.bundleIdentifier ?? "",
+                                           enabled: UserDefaults.standard.stringArray(forKey: "AppleKeyboards") ?? [])
+        let mailbox = KeyboardMailbox.shared
+        // Отметку о полном доступе прошлые сборки ставили, а этой ещё нет.
+        let wasAdded = UserDefaults.standard.bool(forKey: Self.wasAddedKey) || mailbox?.isKeyboardReady == true
+        keyboard = Self.keyboard(isAdded: isAdded, isReady: mailbox?.isKeyboardReady == true, wasAdded: wasAdded)
+        if isAdded || wasAdded { UserDefaults.standard.set(true, forKey: Self.wasAddedKey) }
+        if keyboard == .lost { mailbox?.forgetKeyboard() }
         #if DEBUG
-        // Снимкам нужны оба вида карточки.
-        if let demo = ProcessInfo.processInfo.environment["DOKA_DEMO_KEYBOARD"] { keyboardAdded = demo == "added" }
+        // Снимкам нужны все виды карточки.
+        switch ProcessInfo.processInfo.environment["DOKA_DEMO_KEYBOARD"] {
+        case "added": keyboard = .added
+        case "lost": keyboard = .lost
+        case "none": keyboard = .missing
+        default: break
+        }
         #endif
-        keyboardReady = keyboardAdded && KeyboardMailbox.shared?.isKeyboardReady == true
-        DebugLog.write("микрофон разрешён: \(microphoneGranted), клавиатура добавлена: \(keyboardAdded), "
-            + "полный доступ: \(keyboardReady)")
+        DebugLog.write("микрофон разрешён: \(microphoneGranted), клавиатура: \(keyboard)")
+    }
+
+    nonisolated static func keyboard(isAdded: Bool, isReady: Bool, wasAdded: Bool) -> Keyboard {
+        guard isAdded else { return wasAdded ? .lost : .missing }
+        return isReady ? .ready : .added
     }
 
     /// Системный список включённых клавиатур хранит идентификаторы расширений.

@@ -5,6 +5,9 @@ options:
     iOS: "26.0"
   createIntermediateGroups: true
   developmentLanguage: ru
+  # Проект создаётся заново, и без этого Xcode брал бы самые свежие версии
+  # зависимостей, у каждого свои. Закреплённые лежат в Package.resolved.
+  postGenCommand: ./scripts/pin-packages.sh
 
 settings:
   base:

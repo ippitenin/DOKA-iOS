@@ -52,6 +52,7 @@ private struct ModelCard: View {
             HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.s) {
                 Text("\(group.fasterThanRealtime.formatted(.number.precision(.fractionLength(0))))×")
                     .font(.largeTitle.bold().monospacedDigit())
+                    .fadesUnderTitle()
                     .foregroundStyle(DS.accentText)
                 Text(L("perf.group.faster"))
                     .font(.callout)

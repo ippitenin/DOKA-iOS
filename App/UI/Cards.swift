@@ -65,10 +65,12 @@ struct CardRow<Control: View>: View {
     var subtitle: String?
     var help: String?
     @ViewBuilder var control: Control
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: DS.Spacing.m) {
-            icon
+            // На самых крупных шрифтах место нужнее словам, иначе они рвутся.
+            if !typeSize.isAccessibilitySize { icon }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: DS.Spacing.s) {
                     Text(title).fixedSize(horizontal: false, vertical: true)
@@ -112,11 +114,15 @@ struct CardLink: View {
     var icon: IconTile?
     var subtitle: String?
     var value: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// Рядом с крупной подписью значению тесно, тогда оно встаёт под неё.
+    private var isStacked: Bool { typeSize.isAccessibilitySize }
 
     var body: some View {
-        CardRow(title: title, icon: icon, subtitle: subtitle) {
+        CardRow(title: title, icon: icon, subtitle: subtitle ?? (isStacked ? value : nil)) {
             HStack(spacing: DS.Spacing.s) {
-                if let value {
+                if let value, !isStacked {
                     Text(value)
                         .foregroundStyle(.secondary)
                         // Переносится подпись, значение остаётся целым.

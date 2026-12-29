@@ -23,6 +23,10 @@ final class KeyboardMailboxTests: XCTestCase {
         try mailbox.markKeyboardReady()
         XCTAssertTrue(mailbox.isKeyboardReady)
         XCTAssertNoThrow(try mailbox.markKeyboardReady())
+        // Клавиатуру убрали из списка: полный доступ надо доказать заново.
+        mailbox.forgetKeyboard()
+        XCTAssertFalse(mailbox.isKeyboardReady)
+        XCTAssertNoThrow(mailbox.forgetKeyboard())
     }
 
     func testEmptyMailboxGivesNothing() {

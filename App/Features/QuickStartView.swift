@@ -32,19 +32,10 @@ struct QuickStartView: View {
     private func guide(_ title: String, symbol: String, color: Color, note: String, steps: [String]) -> some View {
         Card(footer: note) {
             CardRow(title: title, icon: IconTile(symbol: symbol, color: color)) { EmptyView() }
-            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
-                HStack(alignment: .firstTextBaseline, spacing: DS.Spacing.m) {
-                    Text("\(index + 1)")
-                        .font(.subheadline.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(DS.accentText)
-                        // Под серединой плитки, текст на одной линии с заголовком.
-                        .frame(width: 30)
-                    Text(step).font(.subheadline).fixedSize(horizontal: false, vertical: true)
-                }
+            // Цифра под серединой плитки, текст на одной линии с заголовком.
+            NumberedSteps(steps: steps, numberWidth: 30, spacing: DS.Spacing.m)
                 .padding(.horizontal, DS.Spacing.cardPadding)
-                .padding(.bottom, index == steps.count - 1 ? DS.Spacing.m : DS.Spacing.s)
-                .accessibilityElement(children: .combine)
-            }
+                .padding(.bottom, DS.Spacing.m)
         }
     }
 }

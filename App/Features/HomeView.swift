@@ -37,7 +37,7 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        .safeAreaBar(edge: .bottom, spacing: 0) { bottomBar }
         .background { ambient.ignoresSafeArea() }
         .dsScreen()
         .toolbar {
@@ -117,7 +117,7 @@ struct HomeView: View {
 
     private var cards: some View {
         VStack(spacing: DS.Spacing.stack) {
-            if setup.keyboardAdded { StandbyCard() } else { KeyboardInvitation { showSetup = true } }
+            if setup.keyboardAdded { StandbyCard() } else { KeyboardInvitation(isLost: setup.keyboard == .lost) { showSetup = true } }
             LastDictationCard(text: lastText)
         }
         .opacity(isBusy ? 0 : 1)
@@ -294,12 +294,14 @@ struct StandbyRow: View {
 
 /// Клавиатуры ещё нет в списке: строка целиком ведёт в первые шаги.
 private struct KeyboardInvitation: View {
+    /// Была и пропала: новичком человека встречать нельзя.
+    let isLost: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             CardLink(title: L("standby.title"), icon: IconTile(symbol: "keyboard.fill", color: DS.Tile.keyboard),
-                     subtitle: L("setup.card.subtitle"))
+                     subtitle: isLost ? L("setup.card.lost") : L("setup.card.subtitle"))
                 .glassSurface(interactive: true)
         }
         .buttonStyle(.plain)

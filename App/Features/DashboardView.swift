@@ -36,6 +36,7 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: DS.Spacing.xs) {
                 Text(L("dashboard.hero.faster", multiplier.formatted(.number.precision(.fractionLength(1)))))
                     .font(.title.bold())
+                    .fadesUnderTitle()
                     .fixedSize(horizontal: false, vertical: true)
                 Text(L("dashboard.hero.saved", formatStatDuration(saved)))
                     .font(.title3)

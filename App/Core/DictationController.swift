@@ -81,6 +81,7 @@ final class DictationController: ObservableObject {
         KeyboardShared.shared?.standbyUntil = nil
         standby.onChange = { [weak self] until in
             KeyboardShared.shared?.standbyUntil = until
+            KeyboardChannel.post(KeyboardChannel.standbyName)
             guard let self else { return }
             self.island.update(state: self.state, standbyUntil: until)
         }

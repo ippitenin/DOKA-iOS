@@ -123,6 +123,7 @@ final class LiveActivityController {
     /// Процесс сейчас завершат, поэтому ждём прямо здесь, но недолго.
     private nonisolated static func endBeforeExit() {
         KeyboardShared.shared?.standbyUntil = nil
+        KeyboardChannel.post(KeyboardChannel.standbyName)
         let done = DispatchSemaphore(value: 0)
         Task.detached {
             for activity in Activity<DictationActivity>.activities {

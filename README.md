@@ -39,9 +39,10 @@ same inside Notes, messengers, mail and other apps. A version for Mac lives in
   about 45 MB. It works right after installation, in airplane mode too.
 - **Mixed speech.** English words inside a Russian phrase usually stay in Latin script:
   “Мне нравится эта идея, let's do it tomorrow.”
-- **A keyboard for any app.** Tap Dictate, speak, tap Stop, and the text appears at the cursor.
+- **A keyboard for any app.** Tap Dictate, speak, tap the checkmark, and the text appears at the cursor.
+- **Dictation without opening the app.** The Dictate command goes on the Action button, in Control Center or on the Lock Screen, and Siri knows it too. The Dynamic Island shows the recording, the finished text lands on the clipboard.
 - **Dictionary.** Your own replacements plus a built-in list of 352 names: “в телеграме” becomes “в Telegram”.
-- **History and statistics.** The last 200 dictations with one-tap copy, word counts and speaking speed.
+- **History and statistics.** The last 200 dictations with search and export, word counts, speaking speed and how it compares with typing.
 - **File transcription.** Audio and video right on the iPhone, offline. Transcripts are kept in a library with a player and timestamps and export to TXT, SRT and VTT. The Nexara cloud service can also tell speakers apart.
 
 ### How well it works
@@ -62,13 +63,13 @@ Other voices, accents and noisy places may give different numbers.
 
 iOS does not let keyboards use the microphone, so the app records and the keyboard asks it to.
 
-1. Add DOKA in **Settings → General → Keyboard → Keyboards → Add New Keyboard**.
-2. Open DOKA in that list and allow **Full Access**. The keyboard needs it to receive text from the app.
-3. In the DOKA app turn on **Standby for keyboard**.
+1. Open **First steps** in the app and tap **Open Settings**.
+2. Tap **Keyboards**, turn on DOKA and **Allow Full Access**. The keyboard needs it to receive text from the app.
+3. Go back to DOKA and turn on **DOKA keyboard** on the home screen.
 
 While standby is on, the microphone is active and iOS shows an orange dot. Sound between dictations is
 discarded at once and never saved. Standby turns itself off after an hour without dictation and comes back
-when you open DOKA.
+when you open DOKA. You can also turn it on from the keyboard itself.
 
 ## Speech engines
 
@@ -87,7 +88,7 @@ when you open DOKA.
 | Nexara | the recording goes to `api.nexara.ru` |
 
 History, statistics and the dictionary are stored on the iPhone. Dictation audio is deleted right after
-recognition. The Nexara key is kept in the Keychain. The keyboard does not read the clipboard and has no
+recognition unless you choose to keep it in Settings. The Nexara key is kept in the Keychain. The keyboard does not read the clipboard and has no
 network code. Files are
 transcribed on the iPhone, and go to Nexara only if you choose it.
 

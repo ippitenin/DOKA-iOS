@@ -46,6 +46,7 @@ final class KeyboardViewController: UIInputViewController {
         KeyboardChannel.observe(KeyboardChannel.repliedName) { [weak self] in
             self?.collectReply()
         }
+        KeyboardChannel.observe(KeyboardChannel.standbyName) { [weak self] in self?.show() }
     }
 
     override func viewWillAppear(_ animated: Bool) {

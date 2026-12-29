@@ -19,7 +19,6 @@ struct TranscriptView: View {
     @State private var exports: [TranscriptExport: URL] = [:]
     @State private var follows = true
     @State private var tapped: Int?
-    @State private var bottomInset: CGFloat = 0
     @State private var renaming: FileTranscriptRecord?
     @State private var deleting: FileTranscriptRecord?
     @State private var speaker: String?
@@ -42,7 +41,7 @@ struct TranscriptView: View {
         .navigationTitle(L("library.record"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if let record { toolbar(record) } }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .safeAreaBar(edge: .bottom, spacing: 0) {
             if let record, let audioURL {
                 TranscriptPlayer(url: audioURL, id: id, duration: record.duration ?? 0)
             }
@@ -81,8 +80,6 @@ struct TranscriptView: View {
                 .padding(.vertical, DS.Spacing.s)
             }
             .scrollIndicators(.hidden)
-            .onGeometryChange(for: CGFloat.self) { $0.safeAreaInsets.bottom } action: { bottomInset = $0 }
-            .mask { fade }
             .onScrollPhaseChange { _, phase in if phase == .interacting { follows = false } }
             .onChange(of: follower.index) { _, index in
                 // Нажатый фрагмент из-под пальца не уезжает, а следующий
@@ -94,20 +91,11 @@ struct TranscriptView: View {
         }
     }
 
-    /// Текст растворяется над плеером, иначе из-под стекла торчат обрывки строк.
-    private var fade: some View {
-        VStack(spacing: 0) {
-            Color.black
-            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: DS.Spacing.xxl)
-            Color.clear.frame(height: audioURL == nil ? 0 : max(0, bottomInset - DS.Spacing.l))
-        }
-        .ignoresSafeArea()
-    }
-
     private func header(_ record: FileTranscriptRecord) -> some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xs) {
             Text(record.displayTitle)
                 .font(.title2.bold())
+                .fadesUnderTitle()
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             Text(record.meta)
