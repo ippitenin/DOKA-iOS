@@ -302,6 +302,8 @@ final class AudioRecorder: StandbyMicrophone {
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 16
         guard let outBuffer = AVAudioPCMBuffer(pcmFormat: session.targetFormat, frameCapacity: capacity) else { return }
 
+        // Конвертер зовёт блок сразу же, на этом потоке, хотя в SDK он `@Sendable`.
+        let captured = CapturedBuffer(buffer: buffer)
         var consumed = false
         var convError: NSError?
         let status = session.converter.convert(to: outBuffer, error: &convError) { _, outStatus in
@@ -311,7 +313,7 @@ final class AudioRecorder: StandbyMicrophone {
             }
             consumed = true
             outStatus.pointee = .haveData
-            return buffer
+            return captured.buffer
         }
         guard status != .error, convError == nil else { return }
         append(outBuffer, to: session)
