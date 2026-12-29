@@ -117,7 +117,6 @@
 "common.help" = "More info";
 "common.openSettings" = "Open Settings";
 "dictation.start" = "Dictate";
-"dictation.start.hint" = "Start recording";
 "dictation.stop" = "Done";
 "dictation.speak" = "Go ahead, speak";
 "home.ready.title" = "DOKA is ready to dictate";
@@ -340,3 +339,5 @@
 "transcribe.format.vtt" = "VTT subtitles";
 "files.place.device.short" = "Offline. Doesn't tell speakers apart";
 "files.place.nexara.short" = "Online. Tells speakers apart";
+"settings.smartSpacing" = "Space between dictations";
+"settings.smartSpacing.help" = "When you dictate twice in a row into the same field, a space is added so the words don't run together.";

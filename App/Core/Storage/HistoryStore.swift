@@ -70,6 +70,7 @@ final class HistoryStore: ObservableObject {
     }
 
     func delete(_ record: TranscriptionRecord) {
+        forgetInKeyboard([record])
         records.removeAll { $0.id == record.id }
         if let name = record.audioFileName { AudioStore.shared.removeFile(named: name) }
         save()
@@ -78,13 +79,21 @@ final class HistoryStore: ObservableObject {
     /// Пакетное удаление (мультивыбор): один проход, одно сохранение.
     func delete(_ ids: Set<UUID>) {
         guard !ids.isEmpty else { return }
+        forgetInKeyboard(records.filter { ids.contains($0.id) })
         let names = records.filter { ids.contains($0.id) }.compactMap(\.audioFileName)
         records.removeAll { ids.contains($0.id) }
         if !names.isEmpty { AudioStore.shared.removeFiles(named: names) }
         save()
     }
 
+    /// Удалённая диктовка не должна всплыть в кнопке «Последняя».
+    private func forgetInKeyboard(_ removed: [TranscriptionRecord]) {
+        guard let last = KeyboardShared.shared?.lastText, removed.contains(where: { $0.text == last }) else { return }
+        KeyboardShared.shared?.lastText = nil
+    }
+
     func clear() {
+        KeyboardShared.shared?.lastText = nil
         let names = records.compactMap(\.audioFileName)
         records.removeAll()
         if !names.isEmpty { AudioStore.shared.removeFiles(named: names) }

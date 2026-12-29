@@ -11,6 +11,9 @@ struct RootView: View {
     @State private var section: AppSection = .home
     @State private var homePath = NavigationPath()
     @State private var showSetup = false
+    #if DEBUG
+    @State private var showKeyboard = false
+    #endif
 
     var body: some View {
         TabView(selection: $section) {
@@ -43,6 +46,7 @@ struct RootView: View {
         }
         #if DEBUG
         .task { observeDebugNavigation() }
+        .fullScreenCover(isPresented: $showKeyboard) { KeyboardGallery() }
         #endif
     }
 
@@ -62,6 +66,7 @@ struct RootView: View {
             homePath = NavigationPath([HomeRoute.settings])
         }
         KeyboardChannel.observe("com.pitenin.doka.debug.setup") { showSetup = true }
+        KeyboardChannel.observe("com.pitenin.doka.debug.keyboard") { showKeyboard = true }
     }
     #endif
 }

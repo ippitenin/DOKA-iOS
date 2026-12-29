@@ -8,6 +8,7 @@ struct SetupView: View {
     @ObservedObject private var setup = SetupStatus.shared
     @Environment(\.dismiss) private var dismiss
     @State private var sample = ""
+    @FocusState private var isTrying: Bool
 
     var body: some View {
         NavigationStack {
@@ -23,7 +24,8 @@ struct SetupView: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .safeAreaInset(edge: .bottom) {
-                if setup.isComplete {
+                // Пока открыта клавиатура, кнопка накрывала бы поле пробы.
+                if setup.isComplete, !isTrying {
                     Button { dismiss() } label: { Text(L("common.done")).frame(maxWidth: .infinity) }
                         .dsProminentButton()
                         .padding(.horizontal, DS.Spacing.screen)
@@ -31,8 +33,8 @@ struct SetupView: View {
                 }
             }
             .toolbar {
-                if !setup.isComplete {
-                    ToolbarItem(placement: .topBarTrailing) { Button(L("setup.later")) { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(setup.isComplete ? L("common.done") : L("setup.later")) { dismiss() }
                 }
             }
             .dsScreen()
@@ -89,6 +91,8 @@ struct SetupView: View {
         Card(header: L("setup.try.title"), footer: L("setup.try.help")) {
             TextField(L("setup.try.placeholder"), text: $sample, axis: .vertical)
                 .lineLimit(2...5)
+                .focused($isTrying)
+                .accessibilityIdentifier("setup.try")
                 .padding(.horizontal, DS.Spacing.cardPadding)
                 .padding(.vertical, DS.Spacing.m)
         }

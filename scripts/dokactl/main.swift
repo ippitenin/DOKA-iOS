@@ -15,11 +15,12 @@ let names = [
     "tab3": "com.pitenin.doka.debug.tab3",
     "tab4": "com.pitenin.doka.debug.tab4",
     "settings": "com.pitenin.doka.debug.settings",
-    "setup": "com.pitenin.doka.debug.setup"
+    "setup": "com.pitenin.doka.debug.setup",
+    "keyboard": "com.pitenin.doka.debug.keyboard"
 ]
 
 guard CommandLine.arguments.count > 1, let name = names[CommandLine.arguments[1]] else {
-    print("использование: dokactl dictate|stop|selftest|bench|tab0…tab4|settings|setup")
+    print("использование: dokactl dictate|stop|selftest|bench|tab0…tab4|settings|setup|keyboard")
     exit(1)
 }
 
