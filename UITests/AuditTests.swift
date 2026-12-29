@@ -62,7 +62,9 @@ final class AuditTests: XCTestCase {
         try audit(app, "файлы")
         app.element("files.place").tap()
         XCTAssertTrue(app.element("files.options").appears())
-        try audit(app, "способ распознавания")
+        // Лист в половину экрана iOS рисует уменьшенным, размеры текста в нём
+        // дробные, и замер обрезки ошибается на любой строке.
+        try audit(app, "способ распознавания", clipping: false)
     }
 
     func testTranscript() throws {

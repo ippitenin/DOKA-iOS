@@ -103,7 +103,7 @@ final class FilesLayoutTests: XCTestCase {
         let large = Layout(["files.card", "files.action", "files.place"], in: app)
         XCTAssertGreaterThan(large["files.place"].height, normal["files.place"].height + 20)
         XCTAssertTrue(large["files.card"].contains(large["files.action"]))
-        XCTAssertLessThanOrEqual(large["files.place"].maxX, app.frame.width - 15.5)
+        XCTAssertEqual(large["files.card"].maxX, app.frame.width - 16, accuracy: 0.5)
     }
 
     // MARK: - Библиотека
