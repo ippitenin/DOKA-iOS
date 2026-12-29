@@ -97,6 +97,10 @@ final class VoiceFile: SoundSource {
     nonisolated(unsafe) static var url = ProcessInfo.processInfo.environment["DOKA_VOICE"].map(URL.init(fileURLWithPath:))
     /// Во сколько раз быстрее настоящей речи.
     static var speed = 1.0
+    /// Фраза отдана записи целиком, и после неё немного тишины. По часам об этом
+    /// судить нельзя: на занятом процессоре таймер пропускает такты.
+    static var isSpoken: Bool { current?.feeder?.isSpoken == true }
+    private static weak var current: VoiceFile?
 
     var onChange: (() -> Void)?
     let isAllowed = true
@@ -113,6 +117,7 @@ final class VoiceFile: SoundSource {
         }
         try file.read(into: voice)
         feeder = Feeder(voice: voice, speed: Self.speed, onBuffer: onBuffer)
+        Self.current = self
         return format
     }
 
@@ -140,6 +145,10 @@ final class VoiceFile: SoundSource {
                 onBuffer(CapturedBuffer(buffer: portion))
             }
             timer.resume()
+        }
+
+        var isSpoken: Bool {
+            queue.sync { position >= Int(voice.frameLength) + Int(voice.format.sampleRate / 2) }
         }
 
         func rewind() { queue.sync { position = 0 } }
