@@ -47,12 +47,20 @@ final class ActiveEngineTests: XCTestCase {
         return ActiveEngine(settings: settings) { [apple, tiny] in $0 == .tinyASR ? tiny : apple }
     }
 
+    /// Ждём событие. Сколько оно займёт на занятом сервере, заранее не сказать.
+    private func wait(for what: String, _ condition: () -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(10)
+        while !condition() {
+            guard Date() < deadline else { return XCTFail("не дождались: \(what)") }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     func testProgressIsShownUntilReady() async throws {
         let active = make(.appleSpeech)
         let preparation = Task { await active.prepare() }
         apple.readiness = .downloading(0.4)
-        try await Task.sleep(for: .milliseconds(450))
-        XCTAssertEqual(active.readiness, .downloading(0.4))
+        try await wait(for: "хода загрузки") { active.readiness == .downloading(0.4) }
         apple.finish()
         await preparation.value
         XCTAssertEqual(active.readiness, .ready)
@@ -62,7 +70,7 @@ final class ActiveEngineTests: XCTestCase {
     func testAbandonedDownloadDoesNotLeak() async throws {
         let active = make(.appleSpeech)
         let preparation = Task { await active.prepare() }
-        try await Task.sleep(for: .milliseconds(50))
+        try await wait(for: "начала загрузки") { apple.preparations == 1 }
         settings.engineID = .tinyASR
         await active.prepare()
         apple.readiness = .failed("чужая ошибка")
@@ -77,6 +85,8 @@ final class ActiveEngineTests: XCTestCase {
         let active = make(.appleSpeech)
         let first = Task { await active.prepare() }
         let second = Task { await active.prepare() }
+        try await wait(for: "начала загрузки") { apple.preparations > 0 }
+        // Второму вызову тоже нужно время, чтобы дойти до движка.
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(apple.preparations, 1)
         apple.finish()
@@ -86,15 +96,14 @@ final class ActiveEngineTests: XCTestCase {
     }
 
     /// Полтора гигабайта качаем, только когда человек нажал «Скачать».
-    func testBigDownloadWaitsForTheButton() async {
+    func testBigDownloadWaitsForTheButton() async throws {
         apple.needsConsentToDownload = true
         apple.readiness = .needsDownload
         let active = make(.appleSpeech)
         await active.prepare()
         XCTAssertEqual(apple.preparations, 0)
         let download = Task { await active.prepare(download: true) }
-        try? await Task.sleep(for: .milliseconds(50))
-        XCTAssertEqual(apple.preparations, 1)
+        try await wait(for: "начала загрузки") { apple.preparations == 1 }
         apple.finish()
         await download.value
         XCTAssertEqual(active.readiness, .ready)
