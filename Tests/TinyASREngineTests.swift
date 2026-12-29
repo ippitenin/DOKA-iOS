@@ -84,6 +84,51 @@ final class TinyASREngineTests: XCTestCase {
         } catch is CancellationError {}
     }
 
+    // MARK: - Файл
+
+    func testFileGivesWordsWithTime() async throws {
+        let url = try await speech("Проверка связи, раз, два, три")
+        let speech = try await TinyASREngine().transcribeFile(wavURL: url, language: "ru") { _ in }
+        XCTAssertEqual(speech.language, "ru")
+        XCTAssertTrue(TinyASRText.transcript(speech, duration: 3).fullText.lowercased().contains("проверка связи"))
+        XCTAssertEqual(speech.words.map(\.start), speech.words.map(\.start).sorted())
+        XCTAssertGreaterThan(try XCTUnwrap(speech.words.last).end, 0.5)
+    }
+
+    func testSilentFileIsEmptyResult() async throws {
+        do {
+            _ = try await TinyASREngine().transcribeFile(wavURL: silence(seconds: 90), language: nil) { _ in }
+            XCTFail("на тишине появились слова")
+        } catch EngineError.emptyResult {}
+    }
+
+    /// Диктовка посреди файла ждёт один кусок и файл не портит.
+    func testDictationGoesAheadOfFile() async throws {
+        let phrase = try await speech("Проверка связи, раз, два, три")
+        let long = FileManager.default.temporaryDirectory.appendingPathComponent("doka-test-\(UUID().uuidString).wav")
+        files.append(long)
+        let writer = try WavWriter(url: long)
+        let pcm = try Data(contentsOf: phrase).dropFirst(44)
+        for _ in 0..<60 { writer.append(pcm + Data(count: WavWriter.bytesPerSecond)) }
+        try writer.finalize()
+
+        let engine = TinyASREngine()
+        try await engine.prepare()
+        let started = expectation(description: "файл пошёл")
+        started.assertForOverFulfill = false
+        var fileIsDone = false
+        let file = Task {
+            defer { fileIsDone = true }
+            return try await engine.transcribeFile(wavURL: long, language: "ru") { _ in started.fulfill() }
+        }
+        await fulfillment(of: [started], timeout: 30)
+        let dictation = try await engine.transcribe(wavURL: phrase, language: "ru")
+        XCTAssertFalse(fileIsDone, "диктовка ждала весь файл")
+        XCTAssertTrue(dictation.text.lowercased().contains("проверка связи"), dictation.text)
+        let heard = try await file.value.words.filter { $0.text.lowercased().hasPrefix("провер") }.count
+        XCTAssertGreaterThan(heard, 50, "диктовка испортила файл")
+    }
+
     func testEngineGetsOriginalRecording() {
         // Обрезка тишины ломает шёпот и короткие фразы: у tinyasr свой детектор речи.
         XCTAssertFalse(TinyASREngine().wantsSilenceRemoval)
