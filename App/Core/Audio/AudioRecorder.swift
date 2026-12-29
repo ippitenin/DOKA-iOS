@@ -191,11 +191,18 @@ final class AudioRecorder: StandbyMicrophone {
         // 1024 кадра — ~21 мс при 48 кГц: панели получают уровень ~47 раз в секунду.
         // На 4096 (~85 мс) реакция на голос заметно запаздывала.
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
+            let captured = CapturedBuffer(buffer: buffer)
             self?.queue.async {
                 guard let self, let session = self.session else { return }
-                self.process(buffer: buffer, in: session)
+                self.process(buffer: captured.buffer, in: session)
             }
         }
+    }
+
+    /// Буфер после блока никто, кроме `queue`, не трогает, а сам тип
+    /// `Sendable` не объявлен.
+    private struct CapturedBuffer: @unchecked Sendable {
+        let buffer: AVAudioPCMBuffer
     }
 
     /// Останавливает запись, дожимает хвост конвертера и финализирует WAV.
