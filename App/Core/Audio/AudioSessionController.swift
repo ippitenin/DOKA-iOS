@@ -66,6 +66,18 @@ final class AudioSessionController {
         heldByStandby = true
     }
 
+    /// Прослушивание записи. На дежурстве сессия уже умеет играть, менять её
+    /// нельзя: слетел бы микрофон клавиатуры.
+    func activateForPlayback() {
+        guard !heldByStandby else { return }
+        do {
+            try session.setCategory(.playback, mode: .spokenAudio)
+            try session.setActive(true)
+        } catch {
+            DebugLog.write("звук записи не включился: \(error as NSError)")
+        }
+    }
+
     /// При включённом микрофоне iOS глушит вибрацию и сигналы приложения, а на
     /// дежурстве он включён всегда. Настройка слетает вместе с категорией,
     /// поэтому ставится сразу после неё.

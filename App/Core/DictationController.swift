@@ -241,6 +241,7 @@ final class DictationController: ObservableObject {
             return
         }
         self.origin = origin
+        RecordingPlayer.shared.stop()
         // Толчок до открытия файла, чтобы не попасть в запись. В клавиатуре
         // отдачей занимается она сама: приложение в это время в фоне.
         if origin == .inApp { Haptics.play(.start) }

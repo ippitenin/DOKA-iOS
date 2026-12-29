@@ -165,3 +165,8 @@
 "setup.try.help" = "The globe key switches to DOKA. Hold it to pick from the list.";
 "home.lastDictation.empty" = "Your text will show up here once you dictate something.";
 "standby.on" = "On standby";
+
+/* Плеер записей */
+"player.play" = "Play";
+"player.pause" = "Pause";
+"player.position" = "Position in the recording";
