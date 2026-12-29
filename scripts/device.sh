@@ -18,6 +18,7 @@ for d in devices:
 ')}"
 [ -n "$DEVICE" ] || { echo "iPhone не найден: подключи по кабелю и нажми «Доверять»"; exit 1; }
 
+./scripts/tinyasr.sh
 xcodegen generate >/dev/null
 xcodebuild -project DOKA.xcodeproj -scheme DOKA -destination "id=$DEVICE" \
   -derivedDataPath .build-device -allowProvisioningUpdates build 2>&1 \

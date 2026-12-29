@@ -9,3 +9,5 @@ scripts/dokactl/dokactl
 spike/.build/
 spike/DOKASpike.xcodeproj/
 .DS_Store
+# Библиотека tinyasr и модели: собирает scripts/tinyasr.sh
+Vendor/

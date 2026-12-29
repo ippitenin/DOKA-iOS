@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 
 SIM="${DOKA_SIM:-iPhone 17}"
 
+./scripts/tinyasr.sh
 xcodegen generate >/dev/null
 xcodebuild -project DOKA.xcodeproj -scheme DOKA -sdk iphonesimulator \
   -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath .build \

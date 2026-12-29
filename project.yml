@@ -32,9 +32,15 @@ targets:
     sources:
       - App
       - Shared
+      # Модели tinyasr лежат внутри приложения: распознавание работает сразу
+      # после установки. Папку Vendor/ собирает scripts/tinyasr.sh.
+      - path: Vendor/models
+        buildPhase: resources
     dependencies:
       - target: DOKAKeyboard
         embed: true
+      - framework: Vendor/tinyasr.xcframework
+        embed: false
       - package: WhisperKit
         product: WhisperKit
     settings:
