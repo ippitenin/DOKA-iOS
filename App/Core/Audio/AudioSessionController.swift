@@ -8,16 +8,13 @@ import Foundation
 /// приходит нулевым и запись падает с «нет устройства ввода».
 ///
 /// Дежурство (`StandbyController`) держит сессию и микрофон между диктовками:
-/// без этого процесс засыпает в фоне и перестаёт слышать просьбы клавиатуры,
-/// а разбудить его оттуда нечем — `openURL` из расширения на iOS 26 не работает
-/// (проверено, подробности в CLAUDE.md).
+/// без этого процесс засыпает в фоне и перестаёт слышать просьбы клавиатуры.
 final class AudioSessionController {
     static let shared = AudioSessionController()
 
-    /// Прерывание: звонок, будильник, другое приложение забрало вход.
-    var onInterrupted: (() -> Void)?
-    /// Пропал маршрут: выдернули наушники, отвалился Bluetooth.
-    var onRouteLost: (() -> Void)?
+    /// Вход пропал или сменился: звонок, будильник, другое приложение, выдернули
+    /// наушники, отвалился Bluetooth.
+    var onInputLost: (() -> Void)?
     /// Прерывание закончилось: микрофон снова можно попросить.
     var onInterruptionEnded: (() -> Void)?
 
@@ -113,7 +110,7 @@ final class AudioSessionController {
                   let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
             // На .began система уже остановила движок. Для диктовки правильно
             // не «продолжать», а завершить запись тем, что успели записать.
-            if type == .began { self?.onInterrupted?() } else { self?.onInterruptionEnded?() }
+            if type == .began { self?.onInputLost?() } else { self?.onInterruptionEnded?() }
         }
 
         center.addObserver(forName: AVAudioSession.routeChangeNotification,
@@ -122,7 +119,7 @@ final class AudioSessionController {
                   let reason = AVAudioSession.RouteChangeReason(rawValue: raw) else { return }
             switch reason {
             case .oldDeviceUnavailable, .routeConfigurationChange, .newDeviceAvailable:
-                self?.onRouteLost?()
+                self?.onInputLost?()
             default:
                 break
             }

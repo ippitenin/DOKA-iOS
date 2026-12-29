@@ -38,7 +38,7 @@ final class TinyASREngineTests: XCTestCase {
         let output = try await TinyASREngine().transcribe(wavURL: speech("Проверка связи, раз, два, три"), language: "ru")
         XCTAssertTrue(output.text.lowercased().contains("проверка связи"), output.text)
         XCTAssertEqual(output.detectedLanguage, "ru")
-        XCTAssertEqual(output.providerTag, "tinyasr")
+        XCTAssertEqual(output.engine, .tinyASR)
     }
 
     func testAutoLanguagePicksRussian() async throws {

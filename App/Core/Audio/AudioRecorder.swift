@@ -60,10 +60,6 @@ final class AudioRecorder: StandbyMicrophone {
         static let peakRange: Float = 0.07
         static let peakWeight: Float = 0.75
         static let gamma: Float = 0.72
-        /// Подъём быстрый, спад медленный: голос должен «выстреливать» сразу,
-        /// а затухать плавно, иначе панель дёргается на паузах между словами.
-        static let attack: Float = 0.5
-        static let release: Float = 0.18
 
         static func normalize(rms: Float, peak: Float) -> Float {
             let rmsLevel = max(0, min(1, (rms - rmsFloor) / rmsRange))
@@ -80,7 +76,6 @@ final class AudioRecorder: StandbyMicrophone {
         var smoothedLevel: Float = 0
         /// Накопленное время, когда реально звучал голос (сек), без тишины и пауз.
         var speechTime: TimeInterval = 0
-        var finished = false
         /// nil: конца паузы не ждём.
         var pause: PauseDetector?
 
@@ -135,9 +130,9 @@ final class AudioRecorder: StandbyMicrophone {
         }
     }
 
-    /// Стартует запись во временный WAV-файл, возвращает его URL.
+    /// Стартует запись во временный WAV-файл.
     /// `stopsOnPause`: сообщить через `onPause`, когда человек замолчит.
-    func start(stopsOnPause: Bool = false) throws -> URL {
+    func start(stopsOnPause: Bool = false) throws {
         discardSession()
         // На дежурстве микрофон уже работает. Заново его не поднимаем: диктовку
         // просит клавиатура, а из фона iOS включить его не даст.
@@ -160,7 +155,6 @@ final class AudioRecorder: StandbyMicrophone {
         isRecording = true
         AudioSessionController.shared.hold(.recording)
         source?.recordingBegan()
-        return url
     }
 
     private func startSource(for use: AudioSessionController.Use) throws {
@@ -197,11 +191,7 @@ final class AudioRecorder: StandbyMicrophone {
         if !standby { stopSource() }
         var result: (url: URL, duration: TimeInterval, speechDuration: TimeInterval)?
         queue.sync {
-            guard let s = session, !s.finished else {
-                session = nil
-                return
-            }
-            s.finished = true
+            guard let s = session else { return }
             drain(s)
             let duration = s.writer.duration
             let speechDuration = s.speechTime
@@ -226,7 +216,6 @@ final class AudioRecorder: StandbyMicrophone {
 
     private func discardSession() {
         queue.sync {
-            session?.finished = true
             session?.writer.cancelAndDelete()
             session = nil
         }
@@ -234,8 +223,6 @@ final class AudioRecorder: StandbyMicrophone {
 
     // Выполняется на queue.
     private nonisolated func process(buffer: AVAudioPCMBuffer, in session: Session) {
-        guard !session.finished else { return }
-
         // Уровень: RMS и пик по первому каналу исходного float-буфера.
         if let channel = buffer.floatChannelData?[0] {
             let frames = Int(buffer.frameLength)
@@ -263,8 +250,7 @@ final class AudioRecorder: StandbyMicrophone {
 
                 // Уровень для панелей — своя кривая с быстрым подъёмом.
                 let target = Level.normalize(rms: rms, peak: peak)
-                let response = target > session.smoothedLevel ? Level.attack : Level.release
-                session.smoothedLevel += (target - session.smoothedLevel) * response
+                session.smoothedLevel = session.smoothedLevel.envelope(toward: target)
                 let level = session.smoothedLevel
                 DispatchQueue.main.async { [weak self] in
                     self?.onLevel?(level)

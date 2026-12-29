@@ -21,6 +21,22 @@ enum SpeechEngineID: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Чем помечена запись в истории и библиотеке. Метки уже лежат в файлах на
+    /// телефонах, менять их нельзя.
+    var tag: String {
+        switch self {
+        case .tinyASR: return "tinyasr"
+        case .nexara: return "nexara"
+        case .appleSpeech: return "apple"
+        case .whisperKit: return "whisperkit"
+        }
+    }
+
+    init?(tag: String) {
+        guard let engine = Self.allCases.first(where: { $0.tag == tag.lowercased() }) else { return nil }
+        self = engine
+    }
+
     /// Где считает и какие языки знает.
     var about: String {
         switch self {
@@ -51,7 +67,7 @@ struct DictationOutput {
     let text: String
     let detectedLanguage: String?
     let modelTag: String
-    let providerTag: String
+    let engine: SpeechEngineID
 }
 
 enum EngineError: LocalizedError {
@@ -80,6 +96,8 @@ protocol SpeechEngine: AnyObject {
     /// Резать ли тишину перед распознаванием. Движку со своим детектором речи
     /// нужна запись целиком.
     var wantsSilenceRemoval: Bool { get }
+    /// Загрузка такая большая, что начинать её можно только по кнопке.
+    var needsConsentToDownload: Bool { get }
 
     /// Идемпотентная дорогая подготовка: скачать ассеты, загрузить и прогреть модель.
     func prepare() async throws
@@ -87,12 +105,13 @@ protocol SpeechEngine: AnyObject {
     /// Диктовка: WAV 16 кГц mono на входе, чистый текст на выходе.
     func transcribe(wavURL: URL, language: String?) async throws -> DictationOutput
 
-    /// Освободить память: уход в фон, предупреждение о памяти, простой.
+    /// Освободить память: приложение свернули, и оно не дежурит.
     func release()
 }
 
 extension SpeechEngine {
     var wantsSilenceRemoval: Bool { true }
+    var needsConsentToDownload: Bool { false }
 }
 
 /// Выбор реализации по идентификатору. Единственная точка ветвления.

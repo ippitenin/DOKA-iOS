@@ -65,7 +65,7 @@ struct FileTranscriptRecord: Codable, Identifiable, Equatable {
     var speakerNames: [String: String]?
     var audioFileName: String?
 
-    static let localProvider = "tinyasr"
+    static let localProvider = SpeechEngineID.tinyASR.tag
 
     /// Своё имя, иначе имя файла без расширения.
     var displayTitle: String {
@@ -74,7 +74,6 @@ struct FileTranscriptRecord: Codable, Identifiable, Equatable {
         return name.isEmpty ? fileName : name
     }
 
-    var isLocal: Bool { provider == Self.localProvider }
     var isVideo: Bool { Self.isVideo(fileName) }
 
     func speakerName(_ raw: String) -> String {
@@ -153,7 +152,7 @@ final class TranscriptHistoryStore: ObservableObject {
         let written = await Task.detached(priority: .userInitiated) { file.write(stored) }.value
         guard record(id) != nil else {      // удалили, пока писали
             try? FileManager.default.removeItem(at: file.url)
-            if let audioFileName { AudioStore.files.removeFile(named: audioFileName) }
+            AudioStore.files.removeFile(named: audioFileName)
             return
         }
         guard written else { return markError(id, message: L("files.error.save")) }
@@ -174,7 +173,7 @@ final class TranscriptHistoryStore: ObservableObject {
     func delete(_ id: UUID) {
         recoveryTasks[id]?.cancel()
         recoveryTasks[id] = nil
-        if let audio = record(id)?.audioFileName { AudioStore.files.removeFile(named: audio) }
+        AudioStore.files.removeFile(named: record(id)?.audioFileName)
         try? FileManager.default.removeItem(at: body(id).url)
         records.removeAll { $0.id == id }
         save()

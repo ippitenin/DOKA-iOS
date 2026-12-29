@@ -3,7 +3,7 @@ import XCTest
 /// «Файлы» и страница записи: при нажатиях ничего не прыгает.
 @MainActor
 final class FilesLayoutTests: XCTestCase {
-    private let blocks = ["files.card", "files.action", "files.place", "library.title"]
+    private let blocks = ["files.action", "files.place", "library.title"] + (DemoApp.knowsCardFrames ? ["files.card"] : [])
 
     override func setUp() async throws { continueAfterFailure = true }
 
@@ -37,8 +37,10 @@ final class FilesLayoutTests: XCTestCase {
     func testWholeWayMovesNothing() {
         let app = files()
         let layout = Layout(blocks, in: app)
-        XCTAssertEqual(layout["files.card"].minX, 16, accuracy: 0.5)
-        XCTAssertEqual(layout["files.card"].maxX, app.frame.width - 16, accuracy: 0.5)
+        if DemoApp.knowsCardFrames {
+            XCTAssertEqual(layout["files.card"].minX, 16, accuracy: 0.5)
+            XCTAssertEqual(layout["files.card"].maxX, app.frame.width - 16, accuracy: 0.5)
+        }
         app.element("files.action").tap()
         XCTAssertTrue(app.element("files.clear").appears())
         layout.assertUnchanged("файл выбран")
@@ -102,6 +104,7 @@ final class FilesLayoutTests: XCTestCase {
         app.tabBars.buttons.element(boundBy: 2).tap()
         let large = Layout(["files.card", "files.action", "files.place"], in: app)
         XCTAssertGreaterThan(large["files.place"].height, normal["files.place"].height + 20)
+        guard DemoApp.knowsCardFrames else { return }
         XCTAssertTrue(large["files.card"].contains(large["files.action"]))
         XCTAssertEqual(large["files.card"].maxX, app.frame.width - 16, accuracy: 0.5)
     }

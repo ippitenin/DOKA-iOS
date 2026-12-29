@@ -20,6 +20,12 @@ struct KeyboardShared {
         nonmutating set { defaults.set(newValue, forKey: Key.standbyUntil) }
     }
 
+    /// Срок и сигнал всегда вместе: открытая клавиатура меняет кнопку сразу.
+    static func announceStandby(until: Date?) {
+        shared?.standbyUntil = until
+        KeyboardChannel.post(KeyboardChannel.standbyName)
+    }
+
     /// Услышит ли DOKA просьбу. Если iOS выгрузила её без предупреждения, срок
     /// ещё идёт, а отвечать некому: `silent` это срок, на котором она смолчала.
     func isAwake(silent: Date?) -> Bool {

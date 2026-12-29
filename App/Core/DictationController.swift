@@ -1,6 +1,12 @@
 import Foundation
 import UIKit
 
+/// Громкость голоса для капельки и свечения, 0…1.
+@MainActor
+final class VoiceLevel: ObservableObject {
+    @Published var value: Float = 0
+}
+
 /// Конечный автомат диктовки: idle → recording → transcribing → idle.
 ///
 /// Перенесён из macOS-версии вместе со счётчиком поколений `generation`:
@@ -30,7 +36,9 @@ final class DictationController: ObservableObject {
     }
 
     @Published private(set) var state: State = .idle
-    @Published var audioLevel: Float = 0
+    /// Отдельно от остального: уровень меняется 47 раз в секунду, и подписка на
+    /// него перерисовывала бы всё приложение.
+    let voice = VoiceLevel()
     /// Последний результат — его показывает экран диктовки.
     @Published private(set) var lastText: String?
     /// Сколько диктовок приложение положило в буфер обмена. По смене числа
@@ -64,7 +72,7 @@ final class DictationController: ObservableObject {
         DebugLog.startHeartbeat()
         AudioRecorder.removeLeftovers()
         recorder.onLevel = { [weak self] level in
-            self?.audioLevel = level
+            self?.voice.value = level
             KeyboardLevel.shared?.value = level
         }
         recorder.onPause = { [weak self] in
@@ -105,12 +113,6 @@ final class DictationController: ObservableObject {
         case .transcribing:
             break   // идёт распознавание — отмена отдельной кнопкой
         }
-    }
-
-    /// Завершить запись, если она идёт. Для внешнего управления по URL.
-    func stopIfRecording() {
-        guard state.isRecording else { return }
-        finishRecording()
     }
 
     func cancel() {
@@ -158,16 +160,18 @@ final class DictationController: ObservableObject {
         }
 
         do {
-            _ = try recorder.start(stopsOnPause: origin == .command && settings.stopsOnPause)
+            try recorder.start(stopsOnPause: origin == .command && settings.stopsOnPause)
             DebugLog.write("запись пошла")
         } catch {
             DebugLog.write("запись не стартовала: \(error as NSError)")
             fail(error.localizedDescription, origin: origin)
             return
         }
-        TextDelivery.confirmStart(origin: origin)
-        standby.extend()
+        // Дежурство продлеваем после: иначе остров успел бы мигнуть «дежурю».
         transition(to: .recording(startedAt: Date()))
+        standby.extend()
+        // Модель грузится, пока человек говорит, и текст не ждёт её в конце.
+        Task { try? await engine.current.prepare() }
     }
 
     func finishRecording() {
@@ -186,7 +190,6 @@ final class DictationController: ObservableObject {
         SoundPlayer.play(.recordStop)
         feel(.stop, origin)
 
-        TextDelivery.reportTranscribing(origin: origin)
         let microphone = recorder.currentInputDeviceName
         let currentOrigin = origin
         transition(to: .transcribing)
@@ -238,15 +241,15 @@ final class DictationController: ObservableObject {
             let started = Date()
             let output = try await engine.transcribe(wavURL: uploadURL, language: language)
             let transcriptionTime = Date().timeIntervalSince(started)
-            guard generation == gen else { return await discard(encodedAudio) }   // отменено пользователем
+            guard generation == gen else { return AudioStore.shared.removeFile(named: await encodedAudio) }   // отменено пользователем
 
             let text = ReplacementEngine.apply(output.text, rules: settings.activeReplacements)
             let audioFileName = await encodedAudio
-            guard generation == gen else { return await discard(audioFileName) }
+            guard generation == gen else { return AudioStore.shared.removeFile(named: audioFileName) }
             if settings.saveHistory {
                 history.add(id: recordID, text: text, duration: duration,
                             language: settings.language, speechDuration: speechDuration,
-                            model: output.modelTag, provider: output.providerTag,
+                            model: output.modelTag, provider: output.engine.tag,
                             microphone: microphone, transcriptionTime: transcriptionTime,
                             audioFileName: audioFileName)
                 stats.record(text: text, duration: duration, speechDuration: speechDuration)
@@ -262,9 +265,9 @@ final class DictationController: ObservableObject {
             DebugLog.write("текст отдан, знаков: \(text.count), просила клавиатура: \(origin.isKeyboard)")
             transition(to: .idle)
         } catch is CancellationError {
-            await discard(encodedAudio)
+            AudioStore.shared.removeFile(named: await encodedAudio)
         } catch {
-            await discard(encodedAudio)
+            AudioStore.shared.removeFile(named: await encodedAudio)
             guard generation == gen else { return }
             DebugLog.write("распознавание не вышло: \(error as NSError), "
                 + String(format: "запись %.1f с, речи %.1f с", duration, speechDuration))
@@ -272,12 +275,17 @@ final class DictationController: ObservableObject {
         }
     }
 
-    /// Диктовка не состоялась, её звук хранить незачем.
-    private func discard(_ audioFileName: String?) async {
-        if let audioFileName { AudioStore.shared.removeFile(named: audioFileName) }
-    }
 
     // MARK: - Состояния
+
+    var isOnScreen: Bool { UIApplication.shared.applicationState != .background }
+
+    /// Свёрнутому приложению без дежурства модель в памяти ни к чему: на телефоне
+    /// память отбирают жёстче, чем на Mac, и начинают с тяжёлых.
+    func releaseEnginesIfUnused() {
+        guard !isOnScreen, !standby.isActive, !state.isBusy else { return }
+        SpeechEngineFactory.releaseAll()
+    }
 
     /// Готовый текст на главной.
     func show(text: String, copied: Bool) {
@@ -290,14 +298,16 @@ final class DictationController: ObservableObject {
         errorDismissTask?.cancel()
         errorDismissTask = nil
         state = newState
-        audioLevel = 0
+        voice.value = 0
         KeyboardLevel.shared?.value = 0
         if case .idle = newState {
             AudioSessionController.shared.release(.recording)
         }
+        TextDelivery.report(newState, origin: origin)
         island.update(state: newState, standbyUntil: standby.activeUntil)
         guard !newState.isBusy else { return }
         result.finish(delivered)
+        releaseEnginesIfUnused()
         if origin == .command { keepAwakeForOutcome() }
     }
 
@@ -305,17 +315,13 @@ final class DictationController: ObservableObject {
     /// занимается она сама.
     private func feel(_ event: Haptics.Event, _ origin: DictationOrigin) {
         guard !origin.isKeyboard else { return }
-        if UIApplication.shared.applicationState == .background {
-            Haptics.playInBackground(event)
-        } else {
-            Haptics.play(event)
-        }
+        isOnScreen ? Haptics.play(event) : Haptics.playInBackground(event)
     }
 
     /// Неудача: ошибку видно на экране, а клавиатура, если просила она, узнаёт
     /// причину и перестаёт ждать.
     func fail(_ message: String, origin: DictationOrigin) {
-        TextDelivery.reportFailure(message, origin: origin)
+        self.origin = origin
         feel(.error, origin)
         showError(message)
     }

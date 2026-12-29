@@ -13,12 +13,18 @@ struct NexaraClient {
     let apiKey: String
     private let session: URLSession
 
-    init(apiKey: String, configuration: URLSessionConfiguration = .default) {
-        self.apiKey = apiKey
+    /// Одна на все запросы: вторая диктовка подряд идёт по готовому соединению.
+    private static let shared: URLSession = {
+        let configuration = URLSessionConfiguration.default
         // Файлы идут часами и весят гигабайты, минуты по умолчанию им мало.
         configuration.timeoutIntervalForRequest = 600
         configuration.timeoutIntervalForResource = 7200
-        session = URLSession(configuration: configuration)
+        return URLSession(configuration: configuration)
+    }()
+
+    init(apiKey: String, session: URLSession = shared) {
+        self.apiKey = apiKey
+        self.session = session
     }
 
     // MARK: - Диктовка

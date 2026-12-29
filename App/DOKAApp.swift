@@ -21,7 +21,7 @@ struct DOKAApp: App {
                 .environmentObject(dictation.standby)
                 .tint(DS.accentText)
                 .task {
-                    resumeStandbyIfWanted()
+                    dictation.resumeStandbyIfWanted()
                     TranscriptHistoryStore.shared.resumePendingJobs()
                 }
                 .onChange(of: settings.engineID) { _, _ in Task { await engine.prepare() } }
@@ -34,24 +34,16 @@ struct DOKAApp: App {
                 SetupStatus.shared.refresh()
                 TextDelivery.retryCopy()
                 if let days = settings.audioRetention.days { HistoryStore.shared.pruneAudio(olderThan: days) }
-                resumeStandbyIfWanted()
+                dictation.resumeStandbyIfWanted()
                 // В фоне движок могли отпустить, без подготовки первая
                 // диктовка после возвращения сорвалась бы.
                 Task { await engine.prepare() }
-            case .background where !dictation.standby.isActive:
-                // Уход в фон без дежурства — отпускаем движки: на телефоне
-                // память отбирают жёстче, чем на Mac.
-                SpeechEngineFactory.releaseAll()
+            case .background:
+                dictation.releaseEnginesIfUnused()
             default:
                 break
             }
         }
-    }
-
-    /// Открыть приложение достаточно, чтобы дежурство началось заново.
-    private func resumeStandbyIfWanted() {
-        guard settings.keepAlive else { return }
-        dictation.standby.resume()
     }
 
     /// Внешнее управление: `doka://dictate` начинает или заканчивает диктовку,
@@ -62,7 +54,7 @@ struct DOKAApp: App {
         case "dictate":
             dictation.toggle()
         case "stop":
-            dictation.stopIfRecording()
+            dictation.finishRecording()
         case KeyboardChannel.wakeURL.host:
             dictation.wakeForKeyboard()
         #if DEBUG

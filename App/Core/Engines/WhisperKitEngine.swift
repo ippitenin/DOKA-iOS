@@ -9,6 +9,9 @@ final class WhisperKitEngine: SpeechEngine {
     let id: SpeechEngineID = .whisperKit
 
     private var whisperKit: WhisperKit?
+    /// Идущая загрузка: диктовка, начатая посреди неё, ждёт ту же модель, вторая
+    /// копия на полтора гигабайта в память не поместилась бы.
+    private var loading: Task<WhisperKit, Error>?
     private let store = WhisperModelStore.shared
 
     var readiness: EngineReadiness {
@@ -21,12 +24,13 @@ final class WhisperKitEngine: SpeechEngine {
         switch store.state {
         case .notDownloaded: return .needsDownload
         case .downloading(let progress): return .downloading(progress)
-        case .preparing: return .preparing
         case .failed(let message): return .failed(message)
         case .ready: return .ready
         }
         #endif
     }
+
+    var needsConsentToDownload: Bool { !WhisperModelStore.modelExists }
 
     func prepare() async throws {
         if !WhisperModelStore.modelExists { await store.download() }
@@ -50,7 +54,10 @@ final class WhisperKitEngine: SpeechEngine {
             load: true,
             download: false
         )
-        whisperKit = try await WhisperKit(config)
+        let task = loading ?? Task { try await WhisperKit(config) }
+        loading = task
+        defer { loading = nil }
+        whisperKit = try await task.value
         #endif
     }
 
@@ -83,7 +90,7 @@ final class WhisperKitEngine: SpeechEngine {
             text: text,
             detectedLanguage: results.first?.language,
             modelTag: WhisperModelStore.variant,
-            providerTag: "whisperkit"
+            engine: id
         )
     }
 

@@ -13,7 +13,6 @@ final class WhisperModelStore: ObservableObject {
     enum State: Equatable {
         case notDownloaded
         case downloading(Double)
-        case preparing
         case ready
         case failed(String)
     }
@@ -79,26 +78,16 @@ final class WhisperModelStore: ObservableObject {
                         }
                     }
                 )
-                try Task.checkCancellation()
-                await MainActor.run { self?.state = Self.modelExists ? .ready : .failed(L("error.modelNotDownloaded")) }
+                self?.state = Self.modelExists ? .ready : .failed(L("error.modelNotDownloaded"))
             } catch {
-                if error is CancellationError || Task.isCancelled {
-                    self?.removePartial()
-                    await MainActor.run { self?.state = .notDownloaded }
-                } else {
-                    systemLog("скачивание модели не удалось: \(error.localizedDescription)")
-                    self?.removePartial()
-                    await MainActor.run { self?.state = .failed(error.localizedDescription) }
-                }
+                systemLog("скачивание модели не удалось: \(error.localizedDescription)")
+                // Огрызок недокачанной модели притворился бы готовой.
+                try? FileManager.default.removeItem(at: Self.base)
+                self?.state = .failed(error.localizedDescription)
             }
-            await MainActor.run { self?.downloadTask = nil }
+            self?.downloadTask = nil
         }
         downloadTask = task
         await task.value
-    }
-
-    /// Огрызок недокачанной модели притворился бы готовой — сносим целиком.
-    private nonisolated func removePartial() {
-        try? FileManager.default.removeItem(at: Self.base)
     }
 }

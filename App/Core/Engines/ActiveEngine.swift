@@ -32,14 +32,14 @@ final class ActiveEngine: ObservableObject {
 
     /// Качает языковые ассеты или модель, прогревает. Зовётся при выходе на
     /// экран и при смене движка: без этого Apple-движок навсегда остаётся в
-    /// состоянии «проверяю». Whisper весит 1,6 ГБ, поэтому качается только по
-    /// кнопке (`download`).
+    /// состоянии «проверяю». Большую модель качает только по кнопке
+    /// (`download`).
     func prepare(download: Bool = false) async {
         replaceUnsupported()
         refresh()
         let engine = current
         if case .ready = readiness { return }
-        if engine.id == .whisperKit, !WhisperModelStore.modelExists, !download { return }
+        if engine.needsConsentToDownload, !download { return }
 
         let preparation = preparations[engine.id] ?? Task {
             try? await engine.prepare()

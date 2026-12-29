@@ -42,13 +42,16 @@ struct IconTile: View {
 /// «Скопировать» с подтверждением: полторы секунды показывает «Скопировано».
 /// Место занято под самую длинную из двух подписей, поэтому кнопка не дёргается.
 struct CopyButton: View {
-    let text: String
+    /// Собирается по нажатию: у длинной расшифровки это заметная работа.
+    private let text: () -> String
     @State private var copies = 0
     @State private var copied = false
 
+    init(text: @autoclosure @escaping () -> String) { self.text = text }
+
     var body: some View {
         Button {
-            UIPasteboard.general.string = text
+            UIPasteboard.general.string = text()
             Haptics.play(.success)
             copies += 1
             copied = true

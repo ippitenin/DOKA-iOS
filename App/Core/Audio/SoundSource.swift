@@ -53,8 +53,7 @@ final class Microphone: SoundSource {
         }
         self.engine = engine
 
-        AudioSessionController.shared.onInterrupted = { [weak self] in self?.onChange?() }
-        AudioSessionController.shared.onRouteLost = { [weak self] in self?.onChange?() }
+        AudioSessionController.shared.onInputLost = { [weak self] in self?.onChange?() }
         // Смена или пропажа устройства: подключили AirPods и тому подобное.
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
@@ -75,8 +74,7 @@ final class Microphone: SoundSource {
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         self.engine = nil
-        AudioSessionController.shared.onInterrupted = nil
-        AudioSessionController.shared.onRouteLost = nil
+        AudioSessionController.shared.onInputLost = nil
     }
 
     /// Блок зовётся на звуковом потоке, поэтому собран вне главного актора.

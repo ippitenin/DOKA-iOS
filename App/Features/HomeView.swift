@@ -172,7 +172,7 @@ struct HomeView: View {
                 }
                 .opacity(isBusy ? 0 : 1)
             if dictation.state.isRecording {
-                ScreenGlow { Double(dictation.audioLevel) }
+                ScreenGlow { Double(dictation.voice.value) }
                     .transition(.opacity)
             }
         }
@@ -268,12 +268,8 @@ struct StandbyRow: View {
     @EnvironmentObject private var standby: StandbyController
 
     var body: some View {
-        CardRow(title: L("standby.title"), icon: IconTile(symbol: "keyboard.fill", color: DS.Tile.keyboard),
-                subtitle: status, help: L("standby.help")) {
-            Toggle(L("standby.title"), isOn: enabled)
-                .labelsHidden()
-                .tint(DS.accent)
-        }
+        CardToggle(title: L("standby.title"), icon: IconTile(symbol: "keyboard.fill", color: DS.Tile.keyboard),
+                   subtitle: status, help: L("standby.help"), isOn: enabled)
     }
 
     /// Переключатель показывает желание, подпись то, что происходит.
@@ -286,10 +282,7 @@ struct StandbyRow: View {
     }
 
     private var enabled: Binding<Bool> {
-        Binding(get: { settings.keepAlive }, set: { isOn in
-            settings.keepAlive = isOn
-            if isOn { standby.resume() } else { standby.stop() }
-        })
+        Binding(get: { settings.keepAlive }, set: { DictationController.shared.setStandby($0) })
     }
 }
 

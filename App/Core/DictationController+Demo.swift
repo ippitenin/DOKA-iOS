@@ -76,7 +76,7 @@ extension DictationController {
         Task { [weak self] in
             var time = 0.0
             while let self, self.state.isBusy {
-                self.audioLevel = Float(0.62 + 0.3 * sin(time * 5) * sin(time * 1.7))
+                self.voice.value = Float(0.62 + 0.3 * sin(time * 5) * sin(time * 1.7))
                 time += 1 / 30
                 try? await Task.sleep(for: .milliseconds(33))
             }

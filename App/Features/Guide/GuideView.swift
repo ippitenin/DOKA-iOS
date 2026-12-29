@@ -34,7 +34,7 @@ struct GuideView: View {
     }
 }
 
-enum GuideTopic: CaseIterable {
+enum GuideTopic {
     case app, keyboard, actionButton, control, files, dictionary, trouble
 
     var title: String {

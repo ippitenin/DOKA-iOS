@@ -23,20 +23,21 @@ struct TranscriptResult: Equatable {
     let language: String?
     let duration: Double?
     /// Что на экране: `rawSegments` после нарезки.
-    let segments: [TranscriptSegment]
+    var segments: [TranscriptSegment]
     /// Как отдал движок, источник для нарезки.
-    let rawSegments: [TranscriptSegment]
+    var rawSegments: [TranscriptSegment]
     let words: [TranscriptWord]
 
     /// Различали ли говорящих.
     var hasSpeakers: Bool { segments.contains { ($0.speaker?.isEmpty == false) } }
 
     /// Другая детализация, всегда от `rawSegments`.
-    func withDetail(_ detail: TimestampDetail) -> TranscriptResult {
-        let displayed = detail.config.map {
-            TranscriptSegmentSplitter.split(segments: rawSegments, words: words, config: $0)
-        } ?? rawSegments
-        return TranscriptResult(fullText: fullText, language: language, duration: duration,
-                                segments: displayed, rawSegments: rawSegments, words: words)
+    func withDetail(_ detail: TimestampDetail) -> TranscriptResult { split(detail.config) }
+
+    /// nil: не резать.
+    func split(_ config: TranscriptSegmentSplitter.Config?) -> TranscriptResult {
+        var copy = self
+        copy.segments = config.map { TranscriptSegmentSplitter.split(segments: rawSegments, words: words, config: $0) } ?? rawSegments
+        return copy
     }
 }

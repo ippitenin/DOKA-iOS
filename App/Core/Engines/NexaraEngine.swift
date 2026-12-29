@@ -16,7 +16,7 @@ final class NexaraEngine: SpeechEngine {
     func transcribe(wavURL: URL, language: String?) async throws -> DictationOutput {
         guard let key = Nexara.apiKey else { throw EngineError.notReady(.needsAPIKey) }
         let text = try await NexaraClient(apiKey: key).transcribe(wavURL: wavURL, language: language)
-        return DictationOutput(text: text, detectedLanguage: language, modelTag: Nexara.model, providerTag: "nexara")
+        return DictationOutput(text: text, detectedLanguage: language, modelTag: Nexara.model, engine: id)
     }
 
     func release() {}

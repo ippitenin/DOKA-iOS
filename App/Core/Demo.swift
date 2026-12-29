@@ -9,6 +9,9 @@ import Foundation
 /// - `DOKA_DEMO_STATE`: `recording`, `transcribing`, `error` сразу при запуске,
 ///   `file`: на странице «Файлы» уже выбран файл, `record`: открыта первая запись;
 /// - `DOKA_DEMO_RESULT`: `error`, если нарисованная диктовка должна сорваться;
+/// - `DOKA_DEMO_KEYBOARD`: `none`, `lost`, `added`, что с клавиатурой в «Первых
+///   шагах»;
+/// - `DOKA_FILE`: путь к файлу, «Файлы» сразу начинают его расшифровку;
 /// - `DOKA_VOICE`: путь к WAV. Данные придуманные, а диктовка настоящая, с этим
 ///   голосом вместо микрофона (`VoiceFile`);
 /// - `DOKA_DEMO_ISLAND`: `standby`, `recording`, `transcribing`, `done`, `failed`,
@@ -24,6 +27,13 @@ enum Demo {
     static var isIsolated: Bool { data != nil || isUnderTest }
     private static let volume = data ?? (isUnderTest ? "empty" : "many")
     static let state = environment["DOKA_DEMO_STATE"]
+    static let keyboard: SetupStatus.Keyboard? = switch environment["DOKA_DEMO_KEYBOARD"] {
+    case "none": .missing
+    case "lost": .lost
+    case "added": .added
+    default: nil
+    }
+    static let inputFile = environment["DOKA_FILE"].map(URL.init(fileURLWithPath:))
     static let fails = environment["DOKA_DEMO_RESULT"] == "error"
     static let island: DictationActivity.Phase? = switch environment["DOKA_DEMO_ISLAND"] {
     case "standby": .standby(until: Date().addingTimeInterval(3_300))

@@ -115,7 +115,7 @@ final class AppleSpeechEngine: SpeechEngine {
             text: text,
             detectedLanguage: locale.identifier,
             modelTag: "apple-speechtranscriber",
-            providerTag: "apple"
+            engine: id
         )
     }
 

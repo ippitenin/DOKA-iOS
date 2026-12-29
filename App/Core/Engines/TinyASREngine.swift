@@ -36,7 +36,7 @@ final class TinyASREngine: SpeechEngine {
         let result = try await loadedRuntime().transcribe(wavURL: wavURL, language: choice)
         guard !result.text.isEmpty else { throw EngineError.emptyResult }
         return DictationOutput(text: result.text, detectedLanguage: result.language,
-                               modelTag: "tinyasr-en-ru-uk", providerTag: "tinyasr")
+                               modelTag: "tinyasr-en-ru-uk", engine: id)
     }
 
     /// Расшифровка файла: слова с временем. Запись читается порциями, память от

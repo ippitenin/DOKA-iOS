@@ -79,12 +79,6 @@ final class RecordingPlayer: NSObject, ObservableObject {
         currentTime = t
     }
 
-    /// Перемотка на `delta` секунд от текущей позиции (±5 с).
-    func skip(by delta: TimeInterval) {
-        guard player != nil else { return }
-        seek(to: currentTime + delta)
-    }
-
     /// Полная остановка и выгрузка — при сворачивании карточки / смене секции / удалении.
     func stop() {
         guard player != nil else { return }

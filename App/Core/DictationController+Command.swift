@@ -31,12 +31,7 @@ extension DictationController: DictationCommands {
 
     func cancelCommand() { cancel() }
 
-    func endStandbyCommand() {
-        settings.keepAlive = false
-        standby.stop()
-    }
-
-    private var isOnScreen: Bool { UIApplication.shared.applicationState != .background }
+    func endStandbyCommand() { setStandby(false) }
 
     private func startByCommand(openApp: () async throws -> Void) async throws {
         // Приложение могло только что запуститься, движок ещё не поднят.
@@ -61,7 +56,7 @@ extension DictationController: DictationCommands {
         // Остров раньше микрофона: в фоне iOS проверяет, что он показан.
         if !isOnScreen { island.show(.recording(since: Date())) }
         // Микрофон уже разрешён командой, заодно возвращаем дежурство.
-        if settings.keepAlive, !standby.isActive { standby.resume() }
+        if !standby.isActive { resumeStandbyIfWanted() }
         startRecording(origin: .command)
     }
 

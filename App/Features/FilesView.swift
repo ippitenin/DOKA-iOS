@@ -264,11 +264,8 @@ private struct FileOptionsCard: View {
             }
             .padding(DS.Spacing.cardPadding)
             CardDivider()
-            CardRow(title: L("transcribe.diarize"), subtitle: L("files.diarize.nexaraOnly")) {
-                Toggle(L("transcribe.diarize"), isOn: Binding(get: { !onDevice && model.diarize }, set: { model.diarize = $0 }))
-                    .labelsHidden()
-                    .tint(DS.accent)
-            }
+            CardToggle(title: L("transcribe.diarize"), subtitle: L("files.diarize.nexaraOnly"),
+                       isOn: Binding(get: { !onDevice && model.diarize }, set: { model.diarize = $0 }))
             .opacity(onDevice ? 0.5 : 1)
             .disabled(onDevice)
             CardDivider()
@@ -352,13 +349,17 @@ extension FileTranscriptRecord {
         }
     }
 
-    private var dateText: String {
+    /// Один на всех: пока файл считается, список пересчитывается несколько раз в
+    /// секунду.
+    private static let dates: DateFormatter = {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         formatter.doesRelativeDateFormatting = true
-        return formatter.string(from: date)
-    }
+        return formatter
+    }()
+
+    private var dateText: String { Self.dates.string(from: date) }
 }
 
 // MARK: - Переименование и удаление, общие для списка и записи

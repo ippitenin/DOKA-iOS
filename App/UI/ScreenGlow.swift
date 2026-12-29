@@ -12,7 +12,7 @@ struct ScreenGlow: View {
     private final class Envelope {
         private(set) var value: Double = 0
         func follow(_ target: Double) -> Double {
-            value += (target - value) * (target > value ? 0.25 : 0.08)
+            value = value.envelope(toward: target, attack: 0.25, release: 0.08)
             return value
         }
     }

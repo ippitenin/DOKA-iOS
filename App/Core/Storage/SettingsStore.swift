@@ -150,8 +150,7 @@ final class SettingsStore: ObservableObject {
     }
 
     /// Желание дежурить для клавиатуры. Сам микрофон держит `StandbyController`.
-    /// Без дежурства диктовка работает только внутри приложения — разбудить
-    /// его из расширения нечем.
+    /// Без дежурства клавиатура предложит «Включить DOKA».
     @Published var keepAlive: Bool {
         didSet { defaults.set(keepAlive, forKey: Keys.keepAlive) }
     }
@@ -171,7 +170,7 @@ final class SettingsStore: ObservableObject {
         self.defaults = defaults
         // tinyasr по умолчанию: единственный движок, который понимает русский
         // сразу после установки, без сети, ключа и загрузок.
-        engineID = defaults.string(forKey: Keys.engineID).flatMap(SpeechEngineID.init) ?? .tinyASR
+        engineID = defaults.string(forKey: Keys.engineID).flatMap(SpeechEngineID.init(rawValue:)) ?? .tinyASR
         language = defaults.string(forKey: Keys.language) ?? "auto"
         systemDictionaryEnabled = defaults.object(forKey: Keys.systemDictionaryEnabled) as? Bool ?? true
         silenceRemoval = defaults.object(forKey: Keys.silenceRemoval) as? Bool ?? true

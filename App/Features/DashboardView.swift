@@ -230,15 +230,13 @@ private struct ScrubGesture: UIGestureRecognizerRepresentable {
         switch pan.state {
         case .began, .changed:
             guard let view = pan.view, view.bounds.width > 0 else { return }
-            onMove(context.converter.localLocation.x / max(context.coordinator.width(of: view), 1))
+            onMove(context.converter.localLocation.x / view.bounds.width)
         default:
             onEnd()
         }
     }
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
-        func width(of view: UIView) -> CGFloat { view.bounds.width }
-
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
             let speed = pan.velocity(in: pan.view)

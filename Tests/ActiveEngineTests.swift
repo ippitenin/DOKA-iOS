@@ -7,6 +7,7 @@ final class ActiveEngineTests: XCTestCase {
     private final class FakeEngine: SpeechEngine {
         let id: SpeechEngineID
         var readiness: EngineReadiness
+        var needsConsentToDownload = false
         var preparations = 0
         /// Пока не отпустят, подготовка идёт.
         private var gates: [CheckedContinuation<Void, Never>] = []
@@ -82,6 +83,28 @@ final class ActiveEngineTests: XCTestCase {
         await first.value
         await second.value
         XCTAssertEqual(active.readiness, .ready)
+    }
+
+    /// Полтора гигабайта качаем, только когда человек нажал «Скачать».
+    func testBigDownloadWaitsForTheButton() async {
+        apple.needsConsentToDownload = true
+        apple.readiness = .needsDownload
+        let active = make(.appleSpeech)
+        await active.prepare()
+        XCTAssertEqual(apple.preparations, 0)
+        let download = Task { await active.prepare(download: true) }
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(apple.preparations, 1)
+        apple.finish()
+        await download.value
+        XCTAssertEqual(active.readiness, .ready)
+    }
+
+    /// Метки лежат в сохранённых историях: по ним находится название движка.
+    func testEveryEngineIsFoundByItsTag() {
+        XCTAssertEqual(SpeechEngineID.allCases.map(\.tag), ["tinyasr", "nexara", "apple", "whisperkit"])
+        for engine in SpeechEngineID.allCases { XCTAssertEqual(SpeechEngineID(tag: engine.tag), engine) }
+        XCTAssertNil(SpeechEngineID(tag: "неизвестный"))
     }
 
     func testUnsupportedEngineIsReplaced() async {

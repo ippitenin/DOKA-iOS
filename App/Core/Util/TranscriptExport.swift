@@ -63,8 +63,7 @@ enum TranscriptExport: CaseIterable, Identifiable {
 }
 
 extension TranscriptResult {
-    /// Имена, заданные человеком, вместо серверных. Дальше их не нарезают
-    /// заново через `withDetail`: он собирает фрагменты из исходных.
+    /// Имена, заданные человеком, вместо серверных.
     func namingSpeakers(_ names: [String: String]) -> TranscriptResult {
         guard !names.isEmpty else { return self }
         func named(_ segments: [TranscriptSegment]) -> [TranscriptSegment] {
@@ -73,15 +72,10 @@ extension TranscriptResult {
                                   end: segment.end, text: segment.text)
             }
         }
-        return TranscriptResult(fullText: fullText, language: language, duration: duration, segments: named(segments),
-                                rawSegments: named(rawSegments), words: words)
-    }
-
-    /// Своя нарезка, мимо уровней `TimestampDetail`.
-    func split(_ config: TranscriptSegmentSplitter.Config) -> TranscriptResult {
-        TranscriptResult(fullText: fullText, language: language, duration: duration,
-                         segments: TranscriptSegmentSplitter.split(segments: rawSegments, words: words, config: config),
-                         rawSegments: rawSegments, words: words)
+        var copy = self
+        copy.segments = named(segments)
+        copy.rawSegments = named(rawSegments)
+        return copy
     }
 }
 

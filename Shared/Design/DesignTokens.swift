@@ -22,7 +22,6 @@ enum DS {
         /// Карточка. В iOS 26 углы крупнее, чем на Mac.
         static let card: CGFloat = 24
         static let tile: CGFloat = 16
-        static let field: CGFloat = 14
         /// Клавиши клавиатуры, в тон системным.
         static let key: CGFloat = 9
     }
@@ -115,7 +114,6 @@ enum DS {
 
     /// Состояния: запись, распознавание, ошибка, готово.
     enum Tone {
-        static let recording = DS.accent
         static let transcribing = Color(red: 0.55, green: 0.62, blue: 0.99)
         static let warning = Color(red: 1.0, green: 0.70, blue: 0.28)
         static let danger = Color(red: 1.0, green: 0.36, blue: 0.36)

@@ -4,7 +4,6 @@ import SwiftUI
 /// первом запуске, потом из карточки на главной и из настроек.
 struct SetupView: View {
     @EnvironmentObject private var settings: SettingsStore
-    @EnvironmentObject private var standby: StandbyController
     @ObservedObject private var setup = SetupStatus.shared
     @Environment(\.dismiss) private var dismiss
     @State private var sample = ""
@@ -82,10 +81,7 @@ struct SetupView: View {
             keyboard
             CardDivider()
             StepRow(done: settings.keepAlive, title: L("setup.standby.title"), subtitle: L("setup.standby.subtitle")) {
-                Button(L("setup.standby.turnOn")) {
-                    settings.keepAlive = true
-                    standby.resume()
-                }
+                Button(L("setup.standby.turnOn")) { DictationController.shared.setStandby(true) }
                 .dsProminentButton()
                 .controlSize(.small)
                 .disabled(!setup.microphoneGranted)

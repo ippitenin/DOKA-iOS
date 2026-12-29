@@ -28,16 +28,13 @@ struct GuidePicture: View {
             .accessibilityHidden(true)
     }
 
-    private static let recordLabels = RecordButton.Labels(start: L("dictation.start"), stop: L("dictation.stop"),
-                                                          cancel: L("common.cancel"), transcribing: L("dictation.transcribing"))
-
     private var recordButton: some View {
-        RecordButton(phase: .idle, labels: Self.recordLabels, level: { 0 }, onStart: {}, onStop: {}, onCancel: {})
+        RecordButton(phase: .idle, labels: .app, level: { 0 }, onStart: {}, onStop: {}, onCancel: {})
     }
 
     private var keyboard: some View {
         KeyboardPanel(phase: .idle, message: L("standby.on"), tone: .ready,
-                      labels: .init(record: Self.recordLabels, last: "", undo: "", space: L("guide.keyboard.space"),
+                      labels: .init(record: .app, last: "", undo: "", space: L("guide.keyboard.space"),
                                     newLine: "", delete: "", globe: ""),
                       hasLast: true, canUndo: false, showsGlobe: true, level: { 0 }, actions: .init())
             .padding(DS.Spacing.xs)

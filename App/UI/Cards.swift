@@ -99,15 +99,16 @@ struct CardRow<Control: View>: View {
     }
 }
 
-/// Переключатель строкой: вся строка, включая подпись, одна цель для VoiceOver.
+/// Переключатель строкой.
 struct CardToggle: View {
     let title: String
     var icon: IconTile?
+    var subtitle: String?
     var help: String?
     @Binding var isOn: Bool
 
     var body: some View {
-        CardRow(title: title, icon: icon, help: help) {
+        CardRow(title: title, icon: icon, subtitle: subtitle, help: help) {
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
                 .tint(DS.accent)

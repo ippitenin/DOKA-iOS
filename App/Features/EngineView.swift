@@ -55,7 +55,7 @@ struct EngineView: View {
             row("key.fill", DS.Tone.warning, L("engine.needsKey"))
         case .unsupported(let reason):
             row("exclamationmark.triangle.fill", DS.Tone.warning, reason)
-        case .failed(let reason) where settings.engineID == .whisperKit && !WhisperModelStore.modelExists:
+        case .failed(let reason) where active.current.needsConsentToDownload:
             download(reason)
         case .failed(let reason):
             row("xmark.octagon.fill", DS.Tone.danger, reason)

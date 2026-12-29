@@ -4,6 +4,10 @@ import XCTest
 /// настоящие записи и микрофон тесты не трогают.
 @MainActor
 enum DemoApp {
+    /// iOS 26 сообщает рамку карточки по её содержимому, и вместе с ним она
+    /// «меняет размер». С iOS 27 рамка настоящая.
+    static var knowsCardFrames: Bool { if #available(iOS 27.0, *) { true } else { false } }
+
     /// Страницы справки, как их зовут кнопки `guide.…`.
     static let guideTopics = ["app", "keyboard", "actionButton", "control", "files", "dictionary", "trouble"]
 

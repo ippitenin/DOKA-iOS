@@ -54,7 +54,7 @@ final class SectionsLayoutTests: XCTestCase {
         app.element("dictionary.add").tap()
         let from = app.element("rule.from")
         XCTAssertTrue(from.appears())
-        XCTAssertFalse(app.element("rule.save").isEnabled, "пустое правило сохранять нельзя")
+        XCTAssertFalse(app.buttons["rule.save"].isEnabled, "пустое правило сохранять нельзя")
         let form = Layout(["rule.from", "rule.to", "rule.save"], in: app)
         from.typeText("дока")
         form.assertUnchanged("печатаем правило")

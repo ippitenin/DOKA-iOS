@@ -31,7 +31,7 @@ final class NexaraClientTests: XCTestCase {
     private let client: NexaraClient = {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [Server.self]
-        return NexaraClient(apiKey: "ключ", configuration: configuration)
+        return NexaraClient(apiKey: "ключ", session: URLSession(configuration: configuration))
     }()
 
     override func setUpWithError() throws {

@@ -64,26 +64,23 @@ final class HistoryStore: ObservableObject {
             // Вытесняемые за лимит записи — заодно убираем их аудио с диска.
             let droppedNames = records[Self.limit...].compactMap(\.audioFileName)
             records.removeLast(records.count - Self.limit)
-            if !droppedNames.isEmpty { AudioStore.shared.removeFiles(named: droppedNames) }
+            AudioStore.shared.removeFiles(named: droppedNames)
         }
         save()
         return id
     }
 
     func delete(_ record: TranscriptionRecord) {
-        forget([record.text])
-        records.removeAll { $0.id == record.id }
-        if let name = record.audioFileName { AudioStore.shared.removeFile(named: name) }
-        save()
+        delete([record.id])
     }
 
-    /// Пакетное удаление (мультивыбор): один проход, одно сохранение.
+    /// Удаление нескольких: один проход, одно сохранение.
     func delete(_ ids: Set<UUID>) {
         guard !ids.isEmpty else { return }
         forget(Set(records.filter { ids.contains($0.id) }.map(\.text)))
         let names = records.filter { ids.contains($0.id) }.compactMap(\.audioFileName)
         records.removeAll { ids.contains($0.id) }
-        if !names.isEmpty { AudioStore.shared.removeFiles(named: names) }
+        AudioStore.shared.removeFiles(named: names)
         save()
     }
 
@@ -99,7 +96,7 @@ final class HistoryStore: ObservableObject {
         forget(nil)
         let names = records.compactMap(\.audioFileName)
         records.removeAll()
-        if !names.isEmpty { AudioStore.shared.removeFiles(named: names) }
+        AudioStore.shared.removeFiles(named: names)
         save()
     }
 
@@ -108,7 +105,7 @@ final class HistoryStore: ObservableObject {
     func pruneAudio(olderThan days: Int) {
         let cutoff = Date().addingTimeInterval(-Double(days) * 86_400)
         let names = records.filter { $0.date < cutoff }.compactMap(\.audioFileName)
-        if !names.isEmpty { AudioStore.shared.removeFiles(named: names) }
+        AudioStore.shared.removeFiles(named: names)
     }
 
     private func load() {

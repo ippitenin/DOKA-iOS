@@ -168,6 +168,15 @@ final class DictationFlowTests: XCTestCase {
         XCTAssertEqual(UIPasteboard.general.changeCount, clipboard, "буфер пользователя клавиатура не трогает")
     }
 
+    /// О неудаче клавиатура узнаёт сама, без ответа она ждала бы впустую.
+    func testKeyboardLearnsAboutFailure() async throws {
+        let mailbox = try XCTUnwrap(KeyboardMailbox.shared)
+        let request = try mailbox.placeRequest()
+        dictation.startRecording(origin: .keyboard(request: request))
+        dictation.finishRecording()
+        XCTAssertEqual(mailbox.takeReply(), .failure(L("error.tooShort")))
+    }
+
     // MARK: - Дежурство и плеер
 
     func testStandbyTurnedOffMidwayKeepsRecording() async throws {

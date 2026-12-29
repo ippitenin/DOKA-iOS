@@ -8,7 +8,7 @@ import UIKit
 final class FileTranscriptionModel: ObservableObject {
     static let shared = FileTranscriptionModel()
 
-    enum Place: CaseIterable {
+    enum Place {
         case onDevice, nexara
     }
 
@@ -47,8 +47,8 @@ final class FileTranscriptionModel: ObservableObject {
         #if DEBUG
         if Demo.state == "file" { choose(Demo.file) }
         // Настоящий файл без выбора пальцем: проверка из скрипта.
-        if let path = ProcessInfo.processInfo.environment["DOKA_FILE"] {
-            choose(URL(fileURLWithPath: path))
+        if let file = Demo.inputFile {
+            choose(file)
             start()
         }
         #endif
@@ -154,7 +154,7 @@ final class FileTranscriptionModel: ObservableObject {
             await store.markDone(id, result: TinyASRText.transcript(speech, duration: audio.duration),
                                  audioFileName: await archive)
         } catch {
-            Self.discard(await archive)
+            AudioStore.files.removeFile(named: await archive)   // записи не будет
             throw error
         }
         return id
@@ -166,7 +166,7 @@ final class FileTranscriptionModel: ObservableObject {
             throw EngineError.notReady(.needsAPIKey)
         }
         try Task.checkCancellation()
-        let id = begin(file, provider: "nexara")
+        let id = begin(file, provider: SpeechEngineID.nexara.tag)
         async let archive = Self.archive(file.url, id: id)
         do {
             let client = NexaraClient(apiKey: key)
@@ -177,15 +177,10 @@ final class FileTranscriptionModel: ObservableObject {
             let result = try await client.result(of: job, deadline: deadline)
             await store.markDone(id, result: result, audioFileName: await archive)
         } catch {
-            Self.discard(await archive)
+            AudioStore.files.removeFile(named: await archive)   // записи не будет
             throw error
         }
         return id
-    }
-
-    /// Звук записи, которой не будет.
-    private static func discard(_ audioFileName: String?) {
-        if let audioFileName { AudioStore.files.removeFile(named: audioFileName) }
     }
 
     /// Контейнеры, которых iPhone не знает, сервер расшифрует, а слушать их негде.

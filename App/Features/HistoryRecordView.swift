@@ -56,7 +56,7 @@ struct HistoryRecordView: View {
 
     private var details: [(title: String, value: String)] {
         let language = TranscriptionLanguage.all.first { $0.id == record.language }?.title ?? record.language
-        let engine = record.provider.flatMap { tag in SpeechEngineID.allCases.first { $0.rawValue.lowercased() == tag.lowercased() }?.title }
+        let engine = record.provider.flatMap(SpeechEngineID.init(tag:))?.title
         var rows = [
             (L("history.inspector.duration"), formatStatDuration(record.duration)),
             (L("history.inspector.words"), record.text.dokaWordCount.formatted()),

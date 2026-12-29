@@ -13,18 +13,26 @@ enum KeyboardWake: Equatable {
 extension DictationController {
     func followStandby() {
         // Процесс только запустился, прежний срок уже неправда.
-        KeyboardShared.shared?.standbyUntil = nil
+        KeyboardShared.announceStandby(until: nil)
         KeyboardMailbox.shared?.forgetCommand()
         standby.onChange = { [weak self] until in
-            KeyboardShared.shared?.standbyUntil = until
-            KeyboardChannel.post(KeyboardChannel.standbyName)
+            KeyboardShared.announceStandby(until: until)
             guard let self else { return }
             self.island.update(state: self.state, standbyUntil: until)
+            self.releaseEnginesIfUnused()
         }
-        // Дежурство кончилось в фоне — модель в памяти больше не нужна.
-        standby.onEnd = {
-            if UIApplication.shared.applicationState == .background { SpeechEngineFactory.releaseAll() }
-        }
+    }
+
+    /// Переключатель «Клавиатура DOKA»: желание в настройках и сам микрофон
+    /// меняются вместе.
+    func setStandby(_ isOn: Bool) {
+        settings.keepAlive = isOn
+        if isOn { standby.resume() } else { standby.stop() }
+    }
+
+    /// Открыть приложение достаточно, чтобы дежурство началось заново.
+    func resumeStandbyIfWanted() {
+        if settings.keepAlive { standby.resume() }
     }
 
     /// Сигналы долетают, только пока приложение не спит.
@@ -62,11 +70,11 @@ extension DictationController {
     func wakeForKeyboard() {
         // Адрес может открыть и чужая страница, а кнопка есть только в клавиатуре.
         guard SetupStatus.shared.keyboardAdded else { return }
-        settings.keepAlive = true
+        settings.keepAlive = true   // `setStandby` здесь рано: микрофона ещё нет
         wake = .waiting
         Task {
             for _ in 0..<50 where !standby.isActive {
-                if UIApplication.shared.applicationState == .active { standby.resume() }
+                if UIApplication.shared.applicationState == .active { resumeStandbyIfWanted() }
                 if standby.isActive || SetupStatus.shared.microphone == .denied { break }
                 try? await Task.sleep(for: .milliseconds(100))
             }
