@@ -45,6 +45,7 @@ final class AudioSessionController {
             mode: .measurement,
             options: [.allowBluetoothHFP, .defaultToSpeaker, .duckOthers]
         )
+        allowHaptics()
         try session.setPreferredSampleRate(48_000)
         try session.setPreferredIOBufferDuration(0.02)   // ~1024 кадра, как у тапа
         try session.setActive(true)
@@ -60,8 +61,30 @@ final class AudioSessionController {
             mode: .default,
             options: [.mixWithOthers, .allowBluetoothA2DP, .defaultToSpeaker]
         )
+        allowHaptics()
         try session.setActive(true)
         heldByStandby = true
+    }
+
+    /// Прослушивание записи. На дежурстве сессия уже умеет играть, менять её
+    /// нельзя: слетел бы микрофон клавиатуры.
+    func activateForPlayback() {
+        guard !heldByStandby else { return }
+        do {
+            try session.setCategory(.playback, mode: .spokenAudio)
+            try session.setActive(true)
+        } catch {
+            DebugLog.write("звук записи не включился: \(error as NSError)")
+        }
+    }
+
+    /// При включённом микрофоне iOS глушит вибрацию и сигналы приложения, а на
+    /// дежурстве он включён всегда. Настройка слетает вместе с категорией,
+    /// поэтому ставится сразу после неё.
+    private func allowHaptics() {
+        do { try session.setAllowHapticsAndSystemSoundsDuringRecording(true) } catch {
+            DebugLog.write("отдачу при записи не разрешили: \(error as NSError)")
+        }
     }
 
     /// Отпускает сессию, если её не держит дежурство.

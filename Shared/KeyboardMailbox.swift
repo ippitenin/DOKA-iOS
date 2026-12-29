@@ -31,11 +31,13 @@ struct KeyboardMailbox {
 
     private let requestURL: URL
     private let replyURL: URL
+    private let readyURL: URL
     private let now: () -> Date
 
     init(folder: URL, now: @escaping () -> Date = Date.init) {
         requestURL = folder.appendingPathComponent("keyboard-request.json")
         replyURL = folder.appendingPathComponent("keyboard-reply.json")
+        readyURL = folder.appendingPathComponent("keyboard-ready")
         self.now = now
     }
 
@@ -48,6 +50,15 @@ struct KeyboardMailbox {
     }()
 
     // MARK: - Клавиатура
+
+    /// Отметка «клавиатура открылась и папка ей доступна». Без полного доступа
+    /// записать её нельзя, поэтому сам файл и есть доказательство.
+    func markKeyboardReady() throws {
+        guard !isKeyboardReady else { return }
+        try Data().write(to: readyURL)
+    }
+
+    var isKeyboardReady: Bool { FileManager.default.fileExists(atPath: readyURL.path) }
 
     /// Новая просьба. Прошлый ответ, если его не забрали, стирается.
     @discardableResult

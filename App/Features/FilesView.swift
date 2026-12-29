@@ -129,6 +129,7 @@ struct FilesView: View {
                 }
             }
         }
+        .dsScreen()
         .navigationTitle(L("tab.files"))
         .fileImporter(isPresented: $showImporter,
                       allowedContentTypes: [.audio, .movie, .mpeg4Movie, .mp3, .wav]) { result in

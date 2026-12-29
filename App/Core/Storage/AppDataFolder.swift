@@ -8,6 +8,9 @@ import Foundation
 enum AppDataFolder {
     /// Application Support/DOKA — истории, статистика, журнал транскрибаций.
     static var currentURL: URL {
+        #if DEBUG
+        if Demo.data != nil { return Demo.folder }
+        #endif
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let folder = base.appendingPathComponent("DOKA", isDirectory: true)
         if !FileManager.default.fileExists(atPath: folder.path) {

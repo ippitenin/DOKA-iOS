@@ -15,6 +15,9 @@ enum KeyboardChannel {
     /// Приложение сообщает: в ящике ответ, текст или причина неудачи.
     static let repliedName = "com.pitenin.doka.dictation.replied"
 
+    /// Клавиатура впервые открылась с полным доступом.
+    static let readyName = "com.pitenin.doka.keyboard.ready"
+
     private static var handlers: [String: () -> Void] = [:]
 
     static func post(_ name: String) {

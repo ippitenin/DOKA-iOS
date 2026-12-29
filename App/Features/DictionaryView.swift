@@ -45,6 +45,7 @@ struct DictionaryView: View {
                 Text(L("dictionary.help"))
             }
         }
+        .dsScreen()
         .navigationTitle(L("tab.dictionary"))
     }
 

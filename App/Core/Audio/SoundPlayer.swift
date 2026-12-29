@@ -1,31 +1,21 @@
 import AudioToolbox
-import Foundation
-import UIKit
 
-/// Звуковые метки состояний диктовки. На macOS это были системные NSSound
-/// («Pop», «Tink», «Funk», «Basso») — на iOS таких имён нет, поэтому берём
-/// системные идентификаторы и подкрепляем тактильной отдачей: телефон часто
-/// лежит беззвучным, и вибрация оказывается единственным откликом.
+/// Звуковые метки диктовки, системные сигналы. На Mac это «Tink» и «Basso», на
+/// iOS таких имён нет. Отдача под пальцем живёт отдельно, в `Haptics`.
+///
+/// Сигнала начала записи нет: он звучал бы уже в микрофон, и распознаванию
+/// достался бы писк вместо первого слова. О начале говорит толчок.
 @MainActor
 enum SoundPlayer {
     enum Event {
-        case recordStart, recordStop, cancel, error
+        case recordStop, error
     }
 
     static func play(_ event: Event) {
         guard SettingsStore.shared.soundsEnabled else { return }
         switch event {
-        case .recordStart:
-            AudioServicesPlaySystemSound(1113)          // «begin record»
-            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        case .recordStop:
-            AudioServicesPlaySystemSound(1114)          // «end record»
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        case .cancel:
-            UINotificationFeedbackGenerator().notificationOccurred(.warning)
-        case .error:
-            AudioServicesPlaySystemSound(1073)
-            UINotificationFeedbackGenerator().notificationOccurred(.error)
+        case .recordStop: AudioServicesPlaySystemSound(1114)
+        case .error: AudioServicesPlaySystemSound(1073)
         }
     }
 }

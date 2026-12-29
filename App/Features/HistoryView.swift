@@ -28,6 +28,7 @@ struct HistoryView: View {
                 ContentUnavailableView(L("history.empty"), systemImage: "clock")
             }
         }
+        .dsScreen()
         .navigationTitle(L("tab.history"))
         .toolbar {
             if !history.records.isEmpty {

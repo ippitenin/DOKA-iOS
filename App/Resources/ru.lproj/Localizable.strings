@@ -1,5 +1,5 @@
 /* Общие элементы */
-"common.copy" = "Копировать";
+"common.copy" = "Скопировать";
 
 /* Ошибки */
 "error.saveRecordingFailed" = "Не удалось сохранить запись";
@@ -79,13 +79,8 @@
 "error.engineNotReady" = "Движок распознавания не готов";
 "error.modelNotDownloaded" = "Модель не скачана";
 "error.needsIOS26" = "Нужна iOS 26 или новее";
-"dictation.tapToRecord" = "Нажмите, чтобы записать";
 "dictation.transcribing" = "Распознаю…";
 "dictation.copied" = "Текст в буфере обмена";
-"dictation.keepAlive" = "Дежурство для клавиатуры";
-"dictation.keepAliveHelp" = "Пока дежурство включено, микрофон активен и вверху экрана горит оранжевая точка. Звук между диктовками не сохраняется. Через час без диктовок дежурство выключится, чтобы вернуть его, откройте DOKA.";
-"dictation.standbyUntil" = "Дежурит до %@";
-"dictation.standbyFailed" = "Микрофон недоступен, дежурство не включилось";
 "error.busy" = "DOKA занята другой диктовкой";
 "error.tooShort" = "Слишком короткая запись";
 "error.cancelled" = "Диктовка отменена";
@@ -94,7 +89,6 @@
 "settings.apiKey" = "Ключ Nexara";
 "settings.apiKeySave" = "Сохранить";
 "settings.apiKeySaved" = "Ключ сохранён";
-"tab.dictation" = "Диктовка";
 "tab.settings" = "Настройки";
 "common.ready" = "Готово к работе";
 "common.download" = "Скачать";
@@ -106,7 +100,7 @@
 "error.appleSpeechUnavailable" = "Системное распознавание недоступно (нет в симуляторе, нужна iOS 26 на устройстве)";
 "tab.history" = "История";
 "tab.dictionary" = "Словарь";
-"tab.dashboard" = "Статистика";
+"tab.dashboard" = "Дашборд";
 "history.clearConfirm" = "Удалить всю историю?";
 "dictionary.new" = "Новое правило";
 "dictionary.add" = "Добавить";
@@ -132,4 +126,47 @@
 "settings.saveHistory" = "Сохранять историю";
 "settings.version" = "Версия";
 "settings.keyboardHint" = "Клавиатура DOKA включается в Настройках iOS: Основные → Клавиатура → Клавиатуры → Новые клавиатуры. Ей нужен полный доступ, иначе она не сможет получить распознанный текст.";
-"dictation.openSettings" = "Введите ключ на вкладке «Настройки» — или выберите движок, работающий на устройстве";
+
+/* Главная и первые шаги */
+"common.copied" = "Скопировано";
+"common.share" = "Поделиться";
+"common.done" = "Готово";
+"common.help" = "Пояснение";
+"common.openSettings" = "Открыть Настройки";
+"dictation.start" = "Диктовать";
+"dictation.start.hint" = "Начать запись";
+"dictation.stop" = "Готово";
+"dictation.speak" = "Говорите";
+"home.ready.title" = "DOKA готова к диктовке";
+"home.ready.subtitle" = "Нажмите и говорите.\nТекст сразу окажется в буфере обмена.";
+"home.lastDictation" = "Последняя диктовка";
+"standby.title" = "Клавиатура DOKA";
+"standby.off" = "Выключена";
+"standby.until" = "Дежурит до %@";
+"standby.failed" = "Микрофон недоступен";
+"standby.help" = "Чтобы диктовать с клавиатуры в других приложениях, DOKA дежурит с включённым микрофоном, вверху экрана горит оранжевая точка. Звук между диктовками не сохраняется. Через час без диктовок дежурство выключится само, вернуть его можно, открыв DOKA.";
+"microphone.denied.title" = "Нет доступа к микрофону";
+"microphone.denied.message" = "Разрешите DOKA микрофон в Настройках, иначе записывать нечем.";
+"setup.card.subtitle" = "Диктуйте в любом приложении";
+"setup.title" = "Добро пожаловать в DOKA";
+"setup.subtitle" = "Три шага, и можно диктовать в любом приложении.";
+"setup.later" = "Позже";
+"setup.allow" = "Разрешить";
+"setup.microphone.title" = "Микрофон";
+"setup.microphone.subtitle" = "Чтобы записывать голос. Распознавание идёт на телефоне.";
+"setup.keyboard.title" = "Клавиатура";
+"setup.keyboard.subtitle" = "В Настройках откройте «Клавиатуры», включите DOKA и «Полный доступ». Без него текст не дойдёт от приложения до клавиатуры.";
+"setup.keyboard.open" = "Клавиатура добавлена. Нажмите на поле ниже и переключитесь на DOKA глобусом. Если шаг не отметится, включите в Настройках «Полный доступ».";
+"setup.standby.title" = "Дежурство";
+"setup.standby.subtitle" = "DOKA держит микрофон наготове, чтобы клавиатура начинала запись сразу. Через час без диктовок дежурство выключается само.";
+"setup.standby.turnOn" = "Включить";
+"setup.try.title" = "Проба";
+"setup.try.placeholder" = "Нажмите сюда и продиктуйте что-нибудь";
+"setup.try.help" = "Глобус на клавиатуре переключает на DOKA. Удерживайте его, чтобы выбрать из списка.";
+"home.lastDictation.empty" = "Здесь появится текст, как только вы что-нибудь продиктуете.";
+"standby.on" = "Дежурит";
+
+/* Плеер записей */
+"player.play" = "Воспроизвести";
+"player.pause" = "Пауза";
+"player.position" = "Место в записи";

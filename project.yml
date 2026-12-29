@@ -77,3 +77,31 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.doka.tests
     dependencies:
       - target: DOKA
+
+  # Нажатия на настоящем экране: ничего не прыгает, текст не обрезан, цели не
+  # мелкие. Идут отдельной схемой, запускает scripts/ui-check.sh.
+  DOKAUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: ""
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.doka.uitests
+    dependencies:
+      - target: DOKA
+
+schemes:
+  DOKA:
+    build:
+      targets:
+        DOKA: all
+    test:
+      targets: [DOKATests]
+  DOKAUI:
+    build:
+      targets:
+        DOKA: all
+    test:
+      targets: [DOKAUITests]
