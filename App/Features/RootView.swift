@@ -40,6 +40,12 @@ struct RootView: View {
         }
         .recordingAccessory(isShown: dictation.state.isBusy && section != .home)
         .sheet(isPresented: $showSetup) { SetupView() }
+        .onChange(of: dictation.showsReturnHint) { _, isShown in
+            guard isShown else { return }
+            homePath = NavigationPath()
+            showSetup = false
+            section = .home
+        }
         .onAppear {
             // Чистая установка: про микрофон ещё не спрашивали.
             if SetupStatus.shared.microphone == .undetermined { showSetup = true }

@@ -17,6 +17,9 @@ struct RecordButton: View {
     let labels: Labels
     var height: CGFloat = 68
     var isEnabled = true
+    /// Вместо записи открыть приложение: клавиатура будит DOKA. Кнопка та же и
+    /// на том же месте, но это `Link`, иначе iOS расширению открыть не даст.
+    var wake: (title: String, url: URL)?
     let level: () -> Double
     let onStart: () -> Void
     let onStop: () -> Void
@@ -29,7 +32,7 @@ struct RecordButton: View {
     var body: some View {
         ZStack {
             if phase == .idle {
-                startButton
+                idleButton
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.9).combined(with: .opacity))
             } else {
                 HStack(spacing: DS.Spacing.l) {
@@ -52,19 +55,33 @@ struct RecordButton: View {
         .animation(DS.Anim.control, value: phase)
     }
 
-    private var startButton: some View {
-        Button(action: onStart) {
-            Label(labels.start, systemImage: "mic.fill")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, DS.Spacing.xxl)
-                .frame(height: height - DS.Spacing.xs)
-                .background(LinearGradient(colors: [DS.accent, DS.coral], startPoint: .top, endPoint: .bottom),
-                            in: Capsule(style: .continuous))
-                .overlay(Capsule(style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
-                .shadow(color: DS.accent.opacity(0.45), radius: height * 0.24, y: height * 0.09)
-                .contentShape(Capsule())
+    @ViewBuilder
+    private var idleButton: some View {
+        if let wake {
+            Link(destination: wake.url) { face(wake.title, symbol: "power") }
+                .buttonStyle(RecordPressStyle())
+                .simultaneousGesture(TapGesture().onEnded { Haptics.play(.start) })
+                .accessibilityIdentifier("record.wake")
+        } else {
+            startButton
         }
+    }
+
+    private func face(_ title: String, symbol: String) -> some View {
+        Label(title, systemImage: symbol)
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, DS.Spacing.xxl)
+            .frame(height: height - DS.Spacing.xs)
+            .background(LinearGradient(colors: [DS.accent, DS.coral], startPoint: .top, endPoint: .bottom),
+                        in: Capsule(style: .continuous))
+            .overlay(Capsule(style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
+            .shadow(color: DS.accent.opacity(0.45), radius: height * 0.24, y: height * 0.09)
+            .contentShape(Capsule())
+    }
+
+    private var startButton: some View {
+        Button(action: onStart) { face(labels.start, symbol: "mic.fill") }
         .buttonStyle(RecordPressStyle())
         .opacity(isEnabled ? 1 : 0.5)
         .accessibilityIdentifier("record.start")

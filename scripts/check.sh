@@ -17,8 +17,8 @@ mkdir -p "$DERIVED"
 rm -rf "$RESULT"
 
 echo "1. Строки и plist"
-plutil -lint -s App/Resources/*.lproj/*.strings Keyboard/Resources/*.lproj/Localizable.strings \
-  App/Info.plist Keyboard/Info.plist Shared/AppGroup.entitlements
+plutil -lint -s App/Resources/*.lproj/*.strings {Keyboard,Widgets}/Resources/*.lproj/Localizable.strings \
+  App/Info.plist Keyboard/Info.plist Widgets/Info.plist Shared/AppGroup.entitlements
 ./scripts/check-localization.py
 
 echo "2. Сборка"
@@ -41,7 +41,7 @@ if ! run build-for-testing > "$LOG" 2>&1; then
 fi
 
 # Только свой код: на чужие пакеты предупреждения не наши.
-if grep "warning:" "$LOG" | grep -E "$PWD/(App|Keyboard|Shared|Tests)/" | sort -u | grep .; then
+if grep "warning:" "$LOG" | grep -E "$PWD/(App|Keyboard|Live|Shared|Tests|Widgets)/" | sort -u | grep .; then
   echo "Предупреждения в своём коде, их быть не должно"
   exit 1
 fi

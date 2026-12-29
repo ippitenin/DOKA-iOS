@@ -134,6 +134,7 @@ struct HomeView: View {
             ZStack { notice }
                 .frame(height: DS.touch)
                 .animation(reduceMotion ? nil : DS.Anim.section, value: showCopied)
+                .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.showsReturnHint)
                 .animation(reduceMotion ? nil : DS.Anim.section, value: dictation.state)
             RecordControl(onStart: start)
         }
@@ -147,6 +148,8 @@ struct HomeView: View {
             NoticePill(text: message, symbol: "exclamationmark.triangle.fill", tint: DS.Tone.warning)
         } else if isBusy {
             EmptyView()
+        } else if dictation.showsReturnHint {
+            NoticePill(text: L("home.returnHint"), symbol: "arrow.uturn.backward.circle.fill", tint: DS.Tone.ready)
         } else if showCopied {
             NoticePill(text: L("dictation.copied"), symbol: "checkmark.circle.fill", tint: DS.Tone.ready)
         } else {

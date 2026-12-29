@@ -38,6 +38,9 @@ final class AuditTests: XCTestCase {
         try audit(app, "настройки")
         app.element("settings.engine").tap()
         try audit(app, "движок")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.element("settings.quickStart").tap()
+        try audit(app, "быстрый запуск")
     }
 
     private func section(_ index: Int) -> XCUIApplication {

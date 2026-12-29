@@ -16,6 +16,11 @@ final class SettingsLayoutTests: XCTestCase {
             app.switches.element(boundBy: index).tap()
             layout.assertUnchanged("переключатель \(index) возвращён")
         }
+        app.element("settings.quickStart").tap()
+        XCTAssertTrue(app.staticTexts["Кнопка действия"].appears())
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.element("settings.engine").appears())
+        layout.assertUnchanged("открыли быстрый запуск и вернулись")
         app.element("settings.language").tap()
         app.buttons["Английский"].tap()
         app.navigationBars.buttons.firstMatch.tap()

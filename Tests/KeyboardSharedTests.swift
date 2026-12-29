@@ -24,6 +24,22 @@ final class KeyboardSharedTests: XCTestCase {
         XCTAssertEqual(keyboard.value, 0)
     }
 
+    /// Кнопка «Включить DOKA»: срок вышел или DOKA смолчала, хотя срок идёт.
+    /// Дежурство началось заново, срок другой, и клавиатура снова готова.
+    func testSilentStandbyIsAsleepUntilItRestarts() throws {
+        let name = "test-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let shared = KeyboardShared(defaults: defaults)
+        XCTAssertFalse(shared.isAwake(silent: nil))
+        shared.standbyUntil = Date().addingTimeInterval(60)
+        XCTAssertTrue(shared.isAwake(silent: nil))
+        XCTAssertFalse(shared.isAwake(silent: shared.standbyUntil))
+        let silent = shared.standbyUntil
+        shared.standbyUntil = Date().addingTimeInterval(120)
+        XCTAssertTrue(shared.isAwake(silent: silent))
+    }
+
     func testPastStandbyDoesNotCount() throws {
         let name = "test-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))

@@ -341,3 +341,27 @@
 "files.place.nexara.short" = "Online. Tells speakers apart";
 "settings.smartSpacing" = "Space between dictations";
 "settings.smartSpacing.help" = "When you dictate twice in a row into the same field, a space is added so the words don't run together.";
+
+/* The Dictate command. Widgets have the same keys. */
+"intent.dictate.title" = "Dictate";
+"intent.dictate.description" = "Press once to record, again to recognize speech and copy the text.";
+"intent.stop.title" = "Done";
+"intent.cancel.title" = "Cancel";
+"intent.endStandby.title" = "Turn Off Standby";
+"home.returnHint" = "It's on. Go back to your text";
+"standby.turnOnDoka" = "Turn on DOKA";
+"quickStart.title" = "Quick start";
+"quickStart.intro" = "The Dictate command records without opening DOKA. Press once to record, again to recognize, and the text is on the clipboard.";
+"quickStart.action.title" = "Action button";
+"quickStart.action.note" = "iPhone 15 Pro and later.";
+"quickStart.action.step1" = "Settings → Action Button";
+"quickStart.action.step2" = "Swipe to Shortcut";
+"quickStart.action.step3" = "Choose DOKA → Dictate";
+"quickStart.control.title" = "Control Center";
+"quickStart.control.note" = "The Lock Screen button is added the same way.";
+"quickStart.control.step1" = "Swipe down from the top right corner";
+"quickStart.control.step2" = "Tap + → Add a Control";
+"quickStart.control.step3" = "Choose DOKA → Dictate";
+"quickStart.shortcuts.title" = "Siri and Shortcuts";
+"quickStart.shortcuts.open" = "Open Shortcuts";
+"quickStart.shortcuts.note" = "Tell Siri “Dictate with DOKA” or add the command to your own shortcut.";

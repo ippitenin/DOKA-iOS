@@ -35,6 +35,7 @@ targets:
     sources:
       - App
       - Shared
+      - Live
       # Модели tinyasr лежат внутри приложения: распознавание работает сразу
       # после установки. Папку Vendor/ собирает scripts/tinyasr.sh.
       - path: Vendor/models
@@ -48,6 +49,8 @@ targets:
         buildPhase: resources
     dependencies:
       - target: DOKAKeyboard
+        embed: true
+      - target: DOKAWidgets
         embed: true
       - framework: Vendor/tinyasr.xcframework
         embed: false
@@ -72,6 +75,24 @@ targets:
         GENERATE_INFOPLIST_FILE: "NO"
         INFOPLIST_FILE: Keyboard/Info.plist
         APPLICATION_EXTENSION_API_ONLY: "YES"
+
+  # Dynamic Island, экран блокировки и кнопка Пункта управления. Общая папка им
+  # не нужна: состояние приносит ActivityKit, команды выполняет приложение.
+  DOKAWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Live
+      - Shared/Design/DesignTokens.swift
+      - Shared/Design/DokaLogo.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.pitenin.doka.widgets
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_FILE: Widgets/Info.plist
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        CODE_SIGN_ENTITLEMENTS: ""
 
   DOKATests:
     type: bundle.unit-test

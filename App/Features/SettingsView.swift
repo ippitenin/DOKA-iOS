@@ -29,6 +29,7 @@ struct SettingsView: View {
             case .engine: EngineView()
             case .language: LanguageView()
             case .about: AboutView()
+            case .quickStart: QuickStartView()
             }
         }
         .sheet(isPresented: $showSetup) { SetupView() }
@@ -72,6 +73,8 @@ struct SettingsView: View {
             }
             .dsPressable()
             .accessibilityIdentifier("settings.setup")
+            CardDivider(leading: Self.textEdge)
+            link(.quickStart, L("quickStart.title"), symbol: "bolt.fill", color: DS.Tile.dictionary)
         }
     }
 
@@ -134,7 +137,7 @@ struct SettingsView: View {
         return (Locale(identifier: code).localizedString(forLanguageCode: code) ?? code).capitalized
     }
 
-    private func link(_ route: SettingsRoute, _ title: String, symbol: String, color: Color, value: String) -> some View {
+    private func link(_ route: SettingsRoute, _ title: String, symbol: String, color: Color, value: String? = nil) -> some View {
         NavigationLink(value: route) {
             CardLink(title: title, icon: IconTile(symbol: symbol, color: color), value: value)
         }
@@ -154,7 +157,7 @@ struct SettingsView: View {
 }
 
 enum SettingsRoute: Hashable {
-    case engine, language, about
+    case engine, language, about, quickStart
 }
 
 enum AppVersion {

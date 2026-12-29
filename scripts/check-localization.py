@@ -13,15 +13,16 @@ from collections import Counter
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # Где лежат строки и какой код ими пользуется.
 BUNDLES = {
-    "Приложение": ("App/Resources", ["App", "Shared"]),
+    "Приложение": ("App/Resources", ["App", "Shared", "Live"]),
     "Клавиатура": ("Keyboard/Resources", ["Keyboard"]),
+    "Виджеты": ("Widgets/Resources", ["Widgets", "Live"]),
 }
 # Ключи, которые код собирает на ходу: L("transcribe.detail.\(rawValue)").
 DYNAMIC_PREFIXES = ("transcribe.detail.", "transcribe.diarizeSetting.", "audioRetention.")
 
 ENTRY = re.compile(r'^"((?:[^"\\]|\\.)+)"\s*=\s*"((?:[^"\\]|\\.)*)";', re.M)
 PLACEHOLDER = re.compile(r"%[0-9.$]*(?:@|ld|lu|d|f|s)")
-USAGE = re.compile(r'\bL\(\s*"([^"\\]+)"')
+USAGE = re.compile(r'\b(?:L|LocalizedStringResource)\(\s*"([^"\\]+)"')
 
 
 def main() -> int:

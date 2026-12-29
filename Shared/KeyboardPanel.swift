@@ -28,6 +28,8 @@ struct KeyboardPanel: View {
     /// Только что вставленное можно убрать.
     let canUndo: Bool
     let showsGlobe: Bool
+    /// DOKA не дежурит: вместо «Диктовать» кнопка, которая её открывает.
+    var wake: (title: String, url: URL)?
     let level: () -> Double
     let actions: Actions
 
@@ -49,7 +51,7 @@ struct KeyboardPanel: View {
     var body: some View {
         VStack(spacing: Self.gap) {
             status
-            RecordButton(phase: phase, labels: labels.record, height: 60, level: level,
+            RecordButton(phase: phase, labels: labels.record, height: 60, wake: wake, level: level,
                          onStart: actions.start, onStop: actions.stop, onCancel: actions.cancel)
             Spacer(minLength: 0)
             HStack(spacing: Self.gap) {

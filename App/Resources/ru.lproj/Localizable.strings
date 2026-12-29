@@ -341,3 +341,27 @@
 "files.place.nexara.short" = "По сети. Различает спикеров";
 "settings.smartSpacing" = "Пробел между диктовками";
 "settings.smartSpacing.help" = "Если надиктовать две фразы подряд в одно поле, между ними встанет пробел, и слова не слипнутся.";
+
+/* Команда «Диктовать». Те же ключи есть у виджетов. */
+"intent.dictate.title" = "Диктовать";
+"intent.dictate.description" = "Первое нажатие начинает запись, второе распознаёт речь и копирует текст.";
+"intent.stop.title" = "Готово";
+"intent.cancel.title" = "Отмена";
+"intent.endStandby.title" = "Выключить дежурство";
+"home.returnHint" = "Включено. Возвращайтесь к тексту";
+"standby.turnOnDoka" = "Включить DOKA";
+"quickStart.title" = "Быстрый запуск";
+"quickStart.intro" = "Команда «Диктовать» пишет, не открывая DOKA. Первое нажатие начинает запись, второе распознаёт, и текст уже в буфере обмена.";
+"quickStart.action.title" = "Кнопка действия";
+"quickStart.action.note" = "Есть на iPhone 15 Pro и новее.";
+"quickStart.action.step1" = "Настройки → Кнопка действия";
+"quickStart.action.step2" = "Пролистайте до «Быстрая команда»";
+"quickStart.action.step3" = "Выберите DOKA → «Диктовать»";
+"quickStart.control.title" = "Пункт управления";
+"quickStart.control.note" = "Так же кнопка ставится на экран блокировки.";
+"quickStart.control.step1" = "Смахните вниз из правого угла";
+"quickStart.control.step2" = "Нажмите «+» → «Добавить»";
+"quickStart.control.step3" = "Выберите DOKA → «Диктовать»";
+"quickStart.shortcuts.title" = "Siri и Быстрые команды";
+"quickStart.shortcuts.open" = "Открыть Быстрые команды";
+"quickStart.shortcuts.note" = "Скажите Siri «Диктовать в DOKA» или вставьте команду в свою цепочку.";

@@ -1,3 +1,4 @@
+import AudioToolbox
 import UIKit
 
 /// Отдача под пальцем, одна на приложение и клавиатуру. Каждому событию своя,
@@ -47,6 +48,18 @@ enum Haptics {
         case .error: notification.notificationOccurred(.error)
         case .selection: selection.selectionChanged()
         case .key: light.impactOccurred(intensity: 0.7)
+        }
+    }
+
+    /// Генераторы отдачи в фоне молчат, а команда «Диктовать» чаще всего
+    /// приходит туда. Системные толчки слышны и там: 1519 короткий, 1520
+    /// сильный, 1521 тройной.
+    static func playInBackground(_ event: Event) {
+        guard isEnabled else { return }
+        switch event {
+        case .start, .stop, .selection, .key: AudioServicesPlaySystemSound(1519)
+        case .success: AudioServicesPlaySystemSound(1520)
+        case .warning, .error: AudioServicesPlaySystemSound(1521)
         }
     }
 }

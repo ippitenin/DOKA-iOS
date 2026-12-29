@@ -3,8 +3,13 @@ import SwiftUI
 @main
 struct DOKAApp: App {
     @StateObject private var settings = SettingsStore.shared
-    @StateObject private var dictation = DictationController()
+    @StateObject private var dictation = DictationController.shared
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        // Команда может запустить DOKA без экрана, и ждать первого кадра нельзя.
+        _ = DictationController.shared
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -47,7 +52,8 @@ struct DOKAApp: App {
     }
 
     /// Внешнее управление: `doka://dictate` начинает или заканчивает диктовку,
-    /// `doka://stop` — только заканчивает. Пригодно для «Ярлыков» и кнопки
+    /// `doka://stop` — только заканчивает, `doka://standby` включает дежурство,
+    /// его зовёт клавиатура. Пригодно для «Ярлыков» и кнопки
     /// действия, а в отладочной сборке — ещё и для проверки из скрипта.
     private func handle(_ url: URL) {
         switch url.host {
@@ -55,6 +61,8 @@ struct DOKAApp: App {
             dictation.toggle()
         case "stop":
             dictation.stopIfRecording()
+        case KeyboardChannel.wakeURL.host:
+            dictation.wakeForKeyboard()
         #if DEBUG
         case "selftest":
             let phrase = URLComponents(url: url, resolvingAgainstBaseURL: false)?

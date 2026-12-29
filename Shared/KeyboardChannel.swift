@@ -20,6 +20,10 @@ enum KeyboardChannel {
     /// Клавиатура впервые открылась с полным доступом.
     static let readyName = "com.pitenin.doka.keyboard.ready"
 
+    /// Этот адрес клавиатура открывает, когда DOKA не дежурит. Срабатывает
+    /// только `Link`: открыть его кодом iOS расширению не даёт.
+    static let wakeURL = URL(string: "doka://standby")!
+
     private static var handlers: [String: () -> Void] = [:]
 
     static func post(_ name: String) {
