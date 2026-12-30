@@ -44,7 +44,6 @@ struct KeyboardPanel: View {
         var globe: () -> Void = {}
     }
 
-    static let height: CGFloat = 248
     private static let keyHeight: CGFloat = 44
     private static let gap: CGFloat = 6
 
@@ -53,7 +52,8 @@ struct KeyboardPanel: View {
             status
             RecordButton(phase: phase, labels: labels.record, height: 60, wake: wake, level: level,
                          onStart: actions.start, onStop: actions.stop, onCancel: actions.cancel)
-            Spacer(minLength: 0)
+                // Высота у телефонов разная, вся разница достаётся этому месту.
+                .frame(maxHeight: .infinity)
             HStack(spacing: Self.gap) {
                 // Одна кнопка на двух работах: место и ширина у неё одни.
                 KeyButton(label: canUndo ? labels.undo : labels.last, action: canUndo ? actions.undo : actions.insertLast) {
@@ -80,7 +80,7 @@ struct KeyboardPanel: View {
         .padding(.horizontal, Self.gap)
         .padding(.top, DS.Spacing.s)
         .padding(.bottom, DS.Spacing.xs)
-        .frame(height: Self.height)
+        .frame(maxHeight: .infinity)
         .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 

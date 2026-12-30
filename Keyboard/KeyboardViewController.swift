@@ -20,9 +20,16 @@ final class KeyboardViewController: UIInputViewController {
     /// место прежней.
     private var returnsAfterInsert = false
     private lazy var host = UIHostingController(rootView: panel)
+    private lazy var height = view.heightAnchor.constraint(equalToConstant: KeyboardHeight.least)
+    #if DEBUG
+    private var drawnPhase: RecordButton.Phase?
+    private var tracedSize = CGSize.zero
+    #endif
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // Панель занимает столько, сколько дали: своего размера она не просит.
+        host.sizingOptions = []
         addChild(host)
         // Прозрачно до самого низа: стекло под клавиатуру кладёт система.
         view.backgroundColor = .clear
@@ -31,7 +38,6 @@ final class KeyboardViewController: UIInputViewController {
         view.addSubview(host.view)
         // Приоритет чуть ниже обязательного: при повороте и смене клавиатур
         // система на миг ставит свою высоту, и ограничения спорили бы.
-        let height = view.heightAnchor.constraint(equalToConstant: KeyboardPanel.height)
         height.priority = .init(999)
         NSLayoutConstraint.activate([
             host.view.leadingAnchor.constraint(equalTo: view.leadingAnchor),
@@ -41,6 +47,11 @@ final class KeyboardViewController: UIInputViewController {
             height
         ])
         host.didMove(toParent: self)
+
+        _ = MissedForeground.shared
+        #if DEBUG
+        listenToScripts()
+        #endif
 
         KeyboardChannel.observe(KeyboardChannel.startedName) { [weak self] in
             // Чужая запись (например, запущенная в самом приложении) нас не касается.
@@ -64,10 +75,19 @@ final class KeyboardViewController: UIInputViewController {
         show()
     }
 
+    /// Размер экрана известен только вместе с окном, а телефон ещё и поворачивают.
+    override func viewWillLayoutSubviews() {
+        super.viewWillLayoutSubviews()
+        guard let screen = view.window?.windowScene?.screen else { return }
+        let fitting = KeyboardHeight.fitting(screen: screen.bounds.size)
+        if height.constant != fitting { height.constant = fitting }
+    }
+
     /// Раньше этого момента поле ещё не подключено, и вставка пропала бы.
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         isOnScreen = true
+        MissedForeground.shared.catchUp()
         // Клавиатуру могли убрать или выгрузить, пока шло распознавание.
         // Берём только ответ на свою просьбу, буфер обмена не читаем.
         collectReply()
@@ -103,6 +123,31 @@ final class KeyboardViewController: UIInputViewController {
                             context: textDocumentProxy.documentContextBeforeInput) == true { inserted = nil }
         show()
     }
+
+    #if DEBUG
+    // MARK: - Просьбы скриптов
+
+    /// Запись рисуется без нажатий и без микрофона: так с Mac снимают
+    /// настоящую клавиатуру на телефоне.
+    private func listenToScripts() {
+        for (name, phase) in [("recording", RecordButton.Phase.recording), ("transcribing", .transcribing), ("idle", nil)] {
+            KeyboardChannel.observe("com.pitenin.doka.debug.keyboard.\(name)") { [weak self] in
+                self?.drawnPhase = phase
+                self?.show()
+                KeyboardTrace.write("рисуем: \(name)")
+            }
+        }
+        KeyboardChannel.observe("com.pitenin.doka.debug.keyboard.next") { [weak self] in self?.advanceToNextInputMode() }
+        KeyboardTrace.write("загружена")
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard view.bounds.size != tracedSize else { return }
+        tracedSize = view.bounds.size
+        KeyboardTrace.write("вид \(tracedSize)")
+    }
+    #endif
 
     // MARK: - Диктовка
 
@@ -259,6 +304,9 @@ final class KeyboardViewController: UIInputViewController {
     private var isAwake: Bool { shared?.isAwake(silent: silentStandby) ?? false }
 
     private var phase: RecordButton.Phase {
+        #if DEBUG
+        if let drawnPhase { return drawnPhase }
+        #endif
         switch session.state {
         case .idle: return .idle
         // Капелька раскрывается сразу под пальцем, ответ приложения приходит

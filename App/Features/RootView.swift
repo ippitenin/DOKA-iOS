@@ -53,6 +53,7 @@ struct RootView: View {
         #if DEBUG
         .task { observeDebugNavigation() }
         .fullScreenCover(isPresented: $showKeyboard) { KeyboardGallery() }
+        .fullScreenCover(isPresented: .constant(Demo.state == "typing")) { TypingProbe() }
         #endif
     }
 
