@@ -65,14 +65,9 @@ fi
 
 echo "3. Тесты"
 status=0
-# Зависший тест падает через минуту и не держит остальные.
-run test-without-building -resultBundlePath "$RESULT" \
-  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 60 > "$LOG" 2>&1 || status=$?
-xcrun xcresulttool get test-results summary --path "$RESULT" | python3 -c '
-import json, sys
-s = json.load(sys.stdin)
-print("всего %(totalTestCount)d, прошло %(passedTests)d, упало %(failedTests)d, пропущено %(skippedTests)d" % s)
-for f in s.get("testFailures", []):
-    print("  ✗", f["testName"], "—", f["failureText"][:300])
-'
+# Зависший тест падает через минуту и не держит остальные. Больше времени есть
+# только у того, кто сам о нём попросил (`executionTimeAllowance`).
+run test-without-building -resultBundlePath "$RESULT" -test-timeouts-enabled YES \
+  -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 180 > "$LOG" 2>&1 || status=$?
+./scripts/test-report.py "$RESULT"
 exit $status
