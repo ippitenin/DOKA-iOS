@@ -386,7 +386,7 @@
 "guide.check.done" = "Команда работает";
 "guide.check.done.note" = "Последний запуск: %@";
 "guide.check.waiting" = "Команда ещё не запускалась";
-"guide.check.waiting.note" = "Зажмите кнопку, и здесь появится отметка";
+"guide.check.waiting.note" = "Зажмите кнопку для проверки";
 "guide.where.title" = "Куда попадёт текст";
 "guide.where.doka" = "Открыта клавиатура DOKA";
 "guide.where.doka.note" = "Сам встанет у курсора";

@@ -386,7 +386,7 @@
 "guide.check.done" = "The shortcut works";
 "guide.check.done.note" = "Last run: %@";
 "guide.check.waiting" = "The shortcut hasn't run yet";
-"guide.check.waiting.note" = "Hold the button and a mark appears here";
+"guide.check.waiting.note" = "Hold the button to check";
 "guide.where.title" = "Where the text goes";
 "guide.where.doka" = "DOKA keyboard is open";
 "guide.where.doka.note" = "Appears at the cursor by itself";

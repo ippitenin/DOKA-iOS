@@ -20,10 +20,12 @@ final class KeyboardTests: XCTestCase {
         openSystem(in: app)
         let system = field.frame
         shoot("системная")
+        // iOS помнит последнюю клавиатуру, а остальные тесты ждут системную.
+        addTeardownBlock { @MainActor in self.openSystem(in: app) }
         openDoka(in: app)
         shoot("DOKA")
-        print("ВЫСОТА \(app.frame.size) сдвиг \(field.frame.maxY - system.maxY), над системной \(app.frame.height - system.maxY)")
-        XCTAssertEqual(field.frame.maxY, system.maxY, accuracy: 0.5, "клавиатура DOKA другой высоты, экран подпрыгнул")
+        XCTAssertEqual(field.frame.maxY, system.maxY, accuracy: 0.5,
+                       "экран \(app.frame.size) подпрыгнул, поправить KeyboardHeight на эту разницу")
     }
 
     /// iOS открывает клавиатуру, которой пользовались последней. После прошлого
