@@ -15,6 +15,8 @@ protocol DictationCommands: AnyObject {
     /// Нет записи: начать. Идёт: закончить и дождаться текста. `openApp`
     /// выводит DOKA на экран, если из фона микрофон не дали.
     func runDictateCommand(openApp: () async throws -> Void) async throws -> DictationOutcome
+    /// Быстрая команда дошла до DOKA, справка показывает это человеку.
+    func noteShortcutRun()
     /// Текст идущей диктовки. `hasTime`: iOS разрешила ждать сколько нужно.
     func awaitText(hasTime: Bool) async -> String?
     @discardableResult func stopCommand() async -> String?
@@ -43,6 +45,7 @@ struct DictateIntent: AudioRecordingIntent, LiveActivityIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<String?> {
         guard let commands = DictationCommandCenter.commands else { return .result(value: nil) }
+        commands.noteShortcutRun()
         let outcome = try await commands.runDictateCommand { try await continueInForeground(alwaysConfirm: false) }
         switch outcome {
         case .finished(let text): return .result(value: text)

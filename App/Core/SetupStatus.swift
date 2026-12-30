@@ -21,9 +21,13 @@ final class SetupStatus: ObservableObject {
 
     @Published private(set) var microphone: AVAudioApplication.recordPermission = .undetermined
     @Published private(set) var keyboard: Keyboard = .missing
+    /// Когда Быстрая команда последний раз дошла до DOKA. nil: ещё ни разу.
+    @Published private(set) var shortcutRan: Date?
     private static let wasAddedKey = "keyboardWasAdded"
+    private static let shortcutRanKey = "shortcutRan"
 
     private init() {
+        shortcutRan = UserDefaults.standard.object(forKey: Self.shortcutRanKey) as? Date
         KeyboardChannel.observe(KeyboardChannel.readyName) { [weak self] in self?.refresh() }
         refresh()
     }
@@ -33,6 +37,11 @@ final class SetupStatus: ObservableObject {
     /// Клавиатура добавлена. Полный доступ она проверяет сама и сама же о нём
     /// просит, поэтому снова предлагать настройку из-за него не нужно.
     var isComplete: Bool { microphoneGranted && keyboardAdded }
+
+    func noteShortcutRun(at date: Date? = .now) {
+        shortcutRan = date
+        UserDefaults.standard.set(date, forKey: Self.shortcutRanKey)
+    }
 
     func refresh() {
         microphone = AVAudioApplication.shared.recordPermission

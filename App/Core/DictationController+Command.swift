@@ -16,6 +16,8 @@ extension DictationController: DictationCommands {
         }
     }
 
+    func noteShortcutRun() { SetupStatus.shared.noteShortcutRun() }
+
     func awaitText(hasTime: Bool) async -> String? {
         guard state.isBusy else { return delivered }
         return await result.wait(limit: hasTime ? nil : Self.patience)
