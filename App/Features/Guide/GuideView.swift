@@ -119,16 +119,18 @@ struct GuideTopicView: View {
     @ViewBuilder
     private var actionButton: some View {
         if let file = DictationShortcut.file {
-            steps(L("guide.once"), [L("guide.action.once1"), L("guide.action.once2"), L("guide.action.once3")],
+            steps(L("guide.once"), [L("guide.action.once1"), L("guide.action.once2"), L("guide.action.once3"), L("guide.action.once4")],
                   footer: L("guide.action.models")) {
                 ShareLink(item: file) { Text(L("guide.action.add")).frame(maxWidth: .infinity) }
                     .dsProminentButton()
                     .accessibilityIdentifier("guide.add")
             }
         } else {
-            steps(L("guide.once"), [L("guide.action.manual1"), L("guide.action.manual2"), L("guide.action.once2"), L("guide.action.once3")],
+            steps(L("guide.once"), [L("guide.action.manual1"), L("guide.action.manual2"), L("guide.action.once2"),
+                                    L("guide.action.once3"), L("guide.action.once4")],
                   footer: L("guide.action.models"))
         }
+        ShortcutCheck()
         steps(L("guide.always"), [L("guide.action.step1"), L("guide.action.step2"), L("guide.action.step3")],
               footer: L("guide.action.note"))
         destinations
@@ -182,6 +184,7 @@ struct GuideTopicView: View {
         answer(L("guide.trouble.asleep"), L("guide.trouble.asleep.text"))
         answer(L("guide.trouble.noText"), L("guide.trouble.noText.text"))
         answer(L("guide.trouble.globe"), L("guide.trouble.globe.text"))
+        answer(L("guide.trouble.button"), L("guide.trouble.button.text"))
         answer(L("guide.trouble.command"), L("guide.trouble.command.text"))
         answer(L("guide.trouble.island"), L("guide.trouble.island.text")) {
             Button { SystemSettings.open() } label: { Text(L("common.openSettings")).frame(maxWidth: .infinity) }
@@ -223,5 +226,38 @@ struct GuideTopicView: View {
             .padding(.horizontal, DS.Spacing.cardPadding)
             .padding(.vertical, DS.Spacing.m)
         }
+    }
+}
+
+/// Дошла ли до DOKA команда с кнопки. Кнопка вибрирует и тогда, когда на ней
+/// старая команда или ей не дали разрешение, а здесь видно правду.
+struct ShortcutCheck: View {
+    @ObservedObject private var setup = SetupStatus.shared
+
+    var body: some View {
+        Card {
+            // Место занято под оба ответа: отметка появляется, пока на неё смотрят.
+            ZStack(alignment: .topLeading) {
+                row(for: nil).hidden()
+                row(for: .now).hidden()
+                row(for: setup.shortcutRan)
+            }
+            .animation(DS.Anim.control, value: setup.shortcutRan)
+        }
+    }
+
+    @ViewBuilder
+    private func row(for date: Date?) -> some View {
+        Group {
+            if let date {
+                CardRow(title: L("guide.check.done"), icon: IconTile(symbol: "checkmark", color: DS.Tone.ready),
+                        subtitle: L("guide.check.done.note", date.formatted(date: .abbreviated, time: .shortened))) { EmptyView() }
+            } else {
+                CardRow(title: L("guide.check.waiting"), icon: IconTile(symbol: "hourglass", color: DS.Tile.service),
+                        subtitle: L("guide.check.waiting.note")) { EmptyView() }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("guide.check")
     }
 }

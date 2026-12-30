@@ -93,6 +93,7 @@ struct RecordingDrop: View {
             let capsule = CGSize(width: max(motion.width, size.height), height: size.height)
             ZStack {
                 if halo { glow(capsule, level: level, transcribing: transcribing) }
+                PlainDrop(size: capsule, level: level, pulse: transcribing ? sin(motion.phase) : nil)
                 surface(capsule, level: level, transcribing: transcribing)
             }
             .frame(width: size.width, height: size.height)
@@ -130,5 +131,34 @@ struct RecordingDrop: View {
             .frame(width: capsule.width * 0.94, height: capsule.height * 0.86)
             .blur(radius: 24)
             .opacity(0.28 + 0.38 * level)
+    }
+}
+
+/// Та же капелька без шейдеров. Лежит под настоящей и видна, только если та не
+/// нарисовалась: пустого места на записи быть не должно. Слой отдельный, потому
+/// что выключенный эффект гасит и то, на чём стоит.
+struct PlainDrop: View {
+    let size: CGSize
+    let level: Double
+    /// На распознавании вместо полоски голоса дышит точка, −1…1.
+    let pulse: Double?
+
+    var body: some View {
+        ZStack {
+            Capsule(style: .continuous)
+                .fill(LinearGradient(colors: DS.Aurora.cosmic, startPoint: .topLeading, endPoint: .bottomTrailing))
+            if let pulse {
+                Circle()
+                    .fill(DS.Aurora.dotHighlight)
+                    .frame(width: size.height * (0.24 + 0.1 * pulse))
+            } else {
+                Capsule(style: .continuous)
+                    .fill(LinearGradient(colors: [.clear, DS.accent, DS.Aurora.waveHighlight, DS.accent, .clear],
+                                         startPoint: .leading, endPoint: .trailing))
+                    .frame(width: size.width * 0.86, height: 2 + size.height * 0.4 * level)
+            }
+        }
+        // Край прячется под стеклянной кромкой.
+        .frame(width: size.width - 2, height: size.height - 2)
     }
 }

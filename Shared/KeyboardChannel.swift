@@ -41,8 +41,11 @@ enum KeyboardChannel {
         )
     }
 
+    /// Слушает последний, кто подписался. Клавиатура в одном процессе создаётся
+    /// заново при каждом показе, и без проверки один сигнал срабатывал бы
+    /// столько раз, сколько её открывали.
     static func observe(_ name: String, handler: @escaping () -> Void) {
-        handlers[name] = handler
+        guard handlers.updateValue(handler, forKey: name) == nil else { return }
         CFNotificationCenterAddObserver(
             CFNotificationCenterGetDarwinNotifyCenter(),
             nil,

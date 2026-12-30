@@ -83,6 +83,10 @@ iPhone 15 Pro and later have it. Set it up once:
 
 1. In DOKA's settings open **Action button** → **Set up the button** and tap **Add shortcut**.
 2. In iPhone Settings open **Action Button** → **Shortcut** and choose **DOKA Dictation**.
+3. Hold the button, say a phrase and hold it again. Answer **Allow** and **Always Allow** to the two questions iPhone asks.
+
+The same **Set up the button** page shows whether the shortcut reached DOKA. The button vibrates even without the
+permissions.
 
 The first press starts recording, the second one ends it. iOS does not tell apps when the button is released. With the
 DOKA keyboard open the text appears at the cursor by itself, with another keyboard it appears when you tap the globe.

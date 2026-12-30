@@ -37,6 +37,7 @@ struct GuidePicture: View {
                       labels: .init(record: .app, last: "", undo: "", space: L("guide.keyboard.space"),
                                     newLine: "", delete: "", globe: ""),
                       hasLast: true, canUndo: false, showsGlobe: true, level: { 0 }, actions: .init())
+            .frame(height: KeyboardHeight.least)
             .padding(DS.Spacing.xs)
             .glassSurface()
             .allowsHitTesting(false)

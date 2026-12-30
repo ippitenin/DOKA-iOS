@@ -7,6 +7,8 @@
 #   scripts/check.sh --clean   с нуля, как на GitHub
 #   scripts/check.sh --release только выпускная сборка: в ней нет отладочного
 #                              кода, и забытый `#if DEBUG` виден лишь здесь
+#   DOKA_SIM=<udid> scripts/check.sh   на своём симуляторе. По имени Xcode
+#                              берёт только тот, где iOS самая новая
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -17,10 +19,12 @@ RESULT="$DERIVED/check.xcresult"
 [ "${1:-}" = "--clean" ] && rm -rf "$DERIVED/Build"
 mkdir -p "$DERIVED"
 rm -rf "$RESULT"
+DESTINATION="platform=iOS Simulator,name=$SIM"
+[[ "$SIM" =~ ^[0-9A-F-]{36}$ ]] && DESTINATION="id=$SIM"
 
 run() {
   xcodebuild -project DOKA.xcodeproj -scheme DOKA -sdk iphonesimulator \
-    -destination "platform=iOS Simulator,name=$SIM" -derivedDataPath "$DERIVED" "$@"
+    -destination "$DESTINATION" -derivedDataPath "$DERIVED" "$@"
 }
 fail() {
   grep -E "error:" "$LOG" | grep -v 'builtin-' | sort -u | head -40
@@ -48,7 +52,7 @@ xcodegen generate >/dev/null
 # На свежем сервере служба симуляторов просыпается не сразу, и сборка падает со
 # словами «нет такого устройства».
 for _ in $(seq 30); do
-  xcrun simctl list devices available | grep -q "$SIM (" && break
+  xcrun simctl list devices available | grep -qE "$SIM(\)| \()" && break
   sleep 2
 done
 run build-for-testing > "$LOG" 2>&1 || fail
@@ -61,14 +65,9 @@ fi
 
 echo "3. Тесты"
 status=0
-# Зависший тест падает через минуту и не держит остальные.
-run test-without-building -resultBundlePath "$RESULT" \
-  -test-timeouts-enabled YES -maximum-test-execution-time-allowance 60 > "$LOG" 2>&1 || status=$?
-xcrun xcresulttool get test-results summary --path "$RESULT" | python3 -c '
-import json, sys
-s = json.load(sys.stdin)
-print("всего %(totalTestCount)d, прошло %(passedTests)d, упало %(failedTests)d, пропущено %(skippedTests)d" % s)
-for f in s.get("testFailures", []):
-    print("  ✗", f["testName"], "—", f["failureText"][:300])
-'
+# Зависший тест падает через минуту и не держит остальные. Больше времени есть
+# только у того, кто сам о нём попросил (`executionTimeAllowance`).
+run test-without-building -resultBundlePath "$RESULT" -test-timeouts-enabled YES \
+  -default-test-execution-time-allowance 60 -maximum-test-execution-time-allowance 180 > "$LOG" 2>&1 || status=$?
+./scripts/test-report.py "$RESULT"
 exit $status

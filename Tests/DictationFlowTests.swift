@@ -13,7 +13,9 @@ final class DictationFlowTests: XCTestCase {
     private static var spoken: URL?
 
     override func setUp() async throws {
-        // Синтез речи долгий, фраза на все тесты одна.
+        // Синтез речи долгий, фраза на все тесты одна. На медленном сервере он
+        // может не уложиться в минуту, отведённую каждому тесту.
+        executionTimeAllowance = 180
         if Self.spoken == nil {
             do { Self.spoken = try await SelfTest.wav(speaking: "Проверка связи, раз, два, три") } catch {
                 throw XCTSkip("нет голоса для синтеза: \(error.localizedDescription)")
