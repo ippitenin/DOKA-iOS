@@ -2,18 +2,31 @@
 import SwiftUI
 
 /// Поле прямо над клавиатурой, как в «Заметках» и мессенджерах. Клавиатура
-/// другой высоты сразу его сдвинет.
+/// другой высоты сразу его сдвинет. Верхняя строка помнит, как далеко поле
+/// уходило: скачок на несколько кадров иначе не поймать, тест смотрит реже.
 struct TypingProbe: View {
     @State private var text = ""
+    @State private var place: CGFloat = 0
+    @State private var reach: ClosedRange<CGFloat>?
     @FocusState private var isFocused: Bool
 
     var body: some View {
         Color(uiColor: .systemBackground)
+            .overlay(alignment: .top) {
+                Button { reach = place...place } label: {
+                    Text(verbatim: reach.map { "\($0.lowerBound) \($0.upperBound)" } ?? "—")
+                }
+                .accessibilityIdentifier("probe.reach")
+            }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 TextField("…", text: $text)
                     .focused($isFocused)
                     .padding(DS.Spacing.m)
                     .accessibilityIdentifier("probe")
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { now in
+                        place = now
+                        if let old = reach { reach = min(old.lowerBound, now)...max(old.upperBound, now) }
+                    }
             }
             .onAppear { isFocused = true }
     }

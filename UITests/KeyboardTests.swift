@@ -28,17 +28,56 @@ final class KeyboardTests: XCTestCase {
                        "экран \(app.frame.size) подпрыгнул, поправить KeyboardHeight на эту разницу")
     }
 
+    /// Поле не должно уходить с места даже на пару кадров. Первое открытие в
+    /// только что запущенном приложении исключение: iOS сама ставит чужой
+    /// клавиатуре свою высоту и через миг нашу (`KeyboardHeight`).
+    func testOpeningAgainMovesNothing() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("iOS 26 дёргает экран при каждом открытии чужой клавиатуры") }
+        let app = launchProbe()
+        openSystem(in: app)
+        let place = app.element("probe").frame
+        let first = travel(in: app) { openDoka(in: app) }
+        XCTAssertEqual(app.element("probe").frame.maxY, place.maxY, accuracy: 0.5, "после первого открытия экран не вернулся на место")
+        openSystem(in: app)
+        let again = travel(in: app) { openDoka(in: app) }
+        addTeardownBlock { @MainActor in self.openSystem(in: app) }
+        XCTAssertLessThanOrEqual(again, 0.5, "повторное открытие сдвинуло экран на \(again) pt, первое на \(first) pt")
+    }
+
+    private func launchProbe() -> XCUIApplication {
+        let app = DemoApp.launch(environment: ["DOKA_DEMO_STATE": "typing"])
+        XCTAssertTrue(app.element("probe").appears())
+        return app
+    }
+
+    /// Насколько поле уходило с места, пока шло действие.
+    private func travel(in app: XCUIApplication, during action: () -> Void) -> Double {
+        let reach = app.element("probe.reach")
+        reach.tap()
+        action()
+        let edges = reach.label.split(separator: " ").compactMap { Double($0) }
+        guard edges.count == 2 else { XCTFail("поле не измерено: \(reach.label)"); return .infinity }
+        return edges[1] - edges[0]
+    }
+
     /// iOS открывает клавиатуру, которой пользовались последней. После прошлого
-    /// прогона это DOKA.
+    /// прогона это DOKA, а бывает и другая чужая.
     private func openSystem(in app: XCUIApplication) {
         sleep(1)
-        for _ in 0..<3 where app.element("keyboard.message").exists {
+        closeHint(in: app)
+        for _ in 0..<4 where app.element("keyboard.message").exists || !app.keyboards.keys.firstMatch.exists {
             app.buttons.matching(Self.globe).firstMatch.tap()
             sleep(1)
+            closeHint(in: app)
         }
+        XCTAssertTrue(app.keyboards.keys.firstMatch.appears(), "системная клавиатура не открылась")
+    }
+
+    /// Подсказки самой iOS: про глобус и про набор скольжением. Каждую новый
+    /// симулятор показывает по разу, прямо поверх клавиатуры.
+    private func closeHint(in app: XCUIApplication) {
         let hint = app.buttons.matching(NSPredicate(format: "label IN {'Continue', 'Продолжить'}")).firstMatch
         if hint.exists { hint.tap(); sleep(1) }
-        XCTAssertTrue(app.keyboards.keys.firstMatch.appears(), "системная клавиатура не открылась")
     }
 
     /// Глобус, долгое нажатие и DOKA в списке: короткое касание ходит между двумя

@@ -59,6 +59,9 @@ final class ActiveEngineTests: XCTestCase {
     func testProgressIsShownUntilReady() async throws {
         let active = make(.appleSpeech)
         let preparation = Task { await active.prepare() }
+        // Ход виден ещё до того, как движок начал. Отпустить его рано значит
+        // ждать вечно.
+        try await wait(for: "начала загрузки") { apple.preparations == 1 }
         apple.readiness = .downloading(0.4)
         try await wait(for: "хода загрузки") { active.readiness == .downloading(0.4) }
         apple.finish()
