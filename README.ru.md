@@ -20,12 +20,10 @@
   <a href="LICENSE"><img alt="Лицензия GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
 </p>
 
-<p align="center">
-  <img src="media/home-ru.png" alt="Главный экран: DOKA готова к диктовке" width="200">
-  <img src="media/dictation-ru.png" alt="Запись голоса с живой волной" width="200">
-  <img src="media/history-ru.png" alt="История диктовок по дням" width="200">
-  <img src="media/dashboard-ru.png" alt="Дашборд со скоростью и статистикой" width="200">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/hero-ru-dark.webp">
+  <img src="media/hero-ru-light.webp" alt="DOKA на трёх экранах: главная, запись голоса с живой волной и клавиатура DOKA в «Напоминаниях»">
+</picture>
 
 DOKA записывает голос, распознаёт его на iPhone и отдаёт текст. Клавиатура DOKA делает то же самое в «Заметках»,
 мессенджерах, почте и других приложениях. Версия для Mac лежит в
@@ -34,18 +32,111 @@ DOKA записывает голос, распознаёт его на iPhone и
 > Готовой сборки для скачивания пока нет. DOKA для iPhone ставится из исходников, об этом раздел
 > [«Сборка из исходников»](#сборка-из-исходников).
 
+## Как диктовать
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/keyboard-ru-dark.webp">
+        <img src="media/keyboard-ru-light.webp" alt="Диктовка с клавиатуры DOKA в «Напоминаниях»: нажатие, волна голоса, готовый текст у курсора" width="260">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/action-ru-dark.webp">
+        <img src="media/action-ru-light.webp" alt="Запись по кнопке действия: обычная клавиатура в «Напоминаниях», на Dynamic Island идёт время" width="260">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/dictation-ru-dark.webp">
+        <img src="media/dictation-ru-light.webp" alt="Запись голоса в самом приложении DOKA" width="260">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><b>С клавиатуры DOKA</b><br>Нажмите «Диктовать», скажите фразу и нажмите галочку. Текст встанет у курсора в любом приложении.</td>
+    <td valign="top"><b>Кнопкой действия</b><br>Зажмите кнопку сбоку, скажите фразу и зажмите ещё раз. Клавиатура может быть любой, текст вставится, когда вы коснётесь глобуса.</td>
+    <td valign="top"><b>В приложении</b><br>Нажмите большую кнопку на главной и говорите. Готовый текст сразу окажется в буфере обмена.</td>
+  </tr>
+</table>
+
+Ту же команду «Диктовать» запускают Пункт управления, экран блокировки и Siri.
+
+## Dynamic Island
+
+Запись видно, даже когда DOKA свёрнута. С острова можно начать диктовку, закончить её или отменить, а готовый текст
+появляется на нём же.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/island-ru-dark.webp">
+  <img src="media/island-ru-light.webp" alt="Dynamic Island свёрнутый и раскрытый: DOKA дежурит, идёт запись, текст скопирован">
+</picture>
+
+## Экраны
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/history-ru-dark.webp">
+        <img src="media/history-ru-light.webp" alt="История диктовок по дням" width="240">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/files-ru-dark.webp">
+        <img src="media/files-ru-light.webp" alt="Раздел «Файлы» с библиотекой расшифровок" width="240">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/transcript-ru-dark.webp">
+        <img src="media/transcript-ru-light.webp" alt="Расшифровка разговора со спикерами и плеером" width="240">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><b>История</b><br>Последние 200 диктовок с поиском, выгрузкой и плеером.</td>
+    <td valign="top"><b>Файлы</b><br>Текст из аудио и видео прямо на iPhone, без сети.</td>
+    <td valign="top"><b>Расшифровка</b><br>Тайм-коды, плеер и выгрузка в TXT, SRT и VTT. Спикеров различает облачная Nexara.</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/dictionary-ru-dark.webp">
+        <img src="media/dictionary-ru-light.webp" alt="Словарь замен" width="240">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/dashboard-ru-dark.webp">
+        <img src="media/dashboard-ru-light.webp" alt="Дашборд со скоростью речи и графиком" width="240">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/settings-ru-dark.webp">
+        <img src="media/settings-ru-light.webp" alt="Настройки DOKA" width="240">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Словарь</b><br>Свои замены и 352 готовых: «в Telegram» вместо «в телеграме».</td>
+    <td valign="top"><b>Дашборд</b><br>Число слов, скорость речи и насколько голос быстрее печати.</td>
+    <td valign="top"><b>Настройки</b><br>Движок, язык речи, клавиатура, звуки и хранение записей.</td>
+  </tr>
+</table>
+
 ## Возможности
 
 - **Распознавание без сети.** Модель [tinyasr](https://github.com/dkaraush/tinyasr) лежит внутри приложения и
   занимает около 45 МБ. Она работает сразу после установки, в авиарежиме тоже.
 - **Смешанная речь.** Английские слова внутри русской фразы обычно остаются латиницей:
   «Мне нравится эта идея, let's do it tomorrow».
-- **Клавиатура для любого приложения.** Нажмите «Диктовать», скажите фразу, нажмите галочку, и текст появится у курсора.
-- **Кнопка действия при любой клавиатуре.** Зажмите кнопку сбоку, скажите фразу, зажмите ещё раз и коснитесь глобуса: DOKA вставит текст у курсора и вернёт прежнюю клавиатуру. Запись видно в Dynamic Island.
-- **Пункт управления, экран блокировки и Siri.** Та же команда «Диктовать», приложение открывать не нужно.
-- **Словарь.** Свои замены и встроенный список из 352 названий: «в телеграме» превращается в «в Telegram».
-- **История и статистика.** Последние 200 диктовок с поиском и выгрузкой, число слов, скорость речи и сравнение с печатью.
-- **Расшифровка файлов.** Аудио и видео прямо на iPhone, без сети. Записи хранятся в библиотеке с плеером и тайм-кодами, их можно выгрузить в TXT, SRT и VTT. Облачный сервис Nexara вдобавок различает говорящих.
+- **Статистика.** Число слов, скорость речи и сравнение с печатью, которое считает встроенный тест.
+- **Два языка интерфейса**, русский и английский, светлая и тёмная тема.
 
 ### Насколько хорошо распознаёт
 
@@ -61,11 +152,12 @@ DOKA записывает голос, распознаёт его на iPhone и
 
 На других голосах, с акцентом и в шуме цифры могут отличаться.
 
-## Как пользоваться
+## Как настроить
 
 Подробная справка с рисунками лежит в самом приложении: «Настройки» → «Как пользоваться».
 
-### Клавиатура DOKA
+<details>
+<summary><b>Клавиатура DOKA, 3 шага</b></summary>
 
 iOS не даёт клавиатурам микрофон. Записывает приложение, а клавиатура его об этом просит.
 
@@ -77,7 +169,10 @@ iOS не даёт клавиатурам микрофон. Записывает 
 отбрасывается и нигде не сохраняется. Через час без диктовок дежурство выключается само и возвращается,
 когда вы открываете DOKA. Включить его можно и с самой клавиатуры.
 
-### Кнопка действия
+</details>
+
+<details>
+<summary><b>Кнопка действия, iPhone 15 Pro и новее</b></summary>
 
 Есть на iPhone 15 Pro и новее. Настраивается один раз:
 
@@ -90,6 +185,8 @@ iOS не даёт клавиатурам микрофон. Записывает 
 Первое нажатие начинает запись, второе заканчивает. Отпускание кнопки iOS приложениям не сообщает. Если открыта
 клавиатура DOKA, текст встанет у курсора сам, если другая, вставится по глобусу. Одну минуту он ждёт клавиатуру, а
 в буфер обмена попадает сразу. Запись может заканчиваться и сама, после трёх секунд тишины.
+
+</details>
 
 ## Движки распознавания
 
