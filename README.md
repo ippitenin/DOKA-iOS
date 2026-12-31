@@ -20,12 +20,10 @@
   <a href="LICENSE"><img alt="GPL-3.0 license" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
 </p>
 
-<p align="center">
-  <img src="media/home-en.png" alt="Home screen, DOKA is ready to dictate" width="200">
-  <img src="media/dictation-en.png" alt="Voice recording with a live wave" width="200">
-  <img src="media/history-en.png" alt="Dictation history by day" width="200">
-  <img src="media/dashboard-en.png" alt="Dashboard with speed and statistics" width="200">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/hero-en-dark.webp">
+  <img src="media/hero-en-light.webp" alt="DOKA on three screens: home, voice recording with a live wave, and the DOKA keyboard in Reminders">
+</picture>
 
 DOKA records your voice, recognizes it on the iPhone and gives the text back. The DOKA keyboard does the
 same inside Notes, messengers, mail and other apps. A version for Mac lives in
@@ -34,18 +32,111 @@ same inside Notes, messengers, mail and other apps. A version for Mac lives in
 > There is no build to download yet. For now DOKA for iPhone is installed from source, see
 > [Build from source](#build-from-source).
 
+## Three ways to dictate
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/keyboard-en-dark.webp">
+        <img src="media/keyboard-en-light.webp" alt="Dictating with the DOKA keyboard in Reminders: a tap, a voice wave, finished text at the cursor" width="260">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/action-en-dark.webp">
+        <img src="media/action-en-light.webp" alt="Recording with the Action button: a regular keyboard in Reminders and a running timer in the Dynamic Island" width="260">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/dictation-en-dark.webp">
+        <img src="media/dictation-en-light.webp" alt="Voice recording inside the DOKA app" width="260">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><b>The DOKA keyboard</b><br>Tap Dictate, say a phrase and tap the checkmark. The text appears at the cursor in any app.</td>
+    <td valign="top"><b>The Action button</b><br>Hold the side button, say a phrase and hold it again. Any keyboard will do, the text goes in when you tap the globe.</td>
+    <td valign="top"><b>The app</b><br>Tap the big button on the home screen and speak. The finished text lands on the clipboard right away.</td>
+  </tr>
+</table>
+
+Control Center, the Lock Screen and Siri run the same Dictate command.
+
+## Dynamic Island
+
+You can see the recording even when DOKA is in the background. The island starts, finishes or cancels a dictation, and
+the finished text shows up there too.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="media/island-en-dark.webp">
+  <img src="media/island-en-light.webp" alt="Dynamic Island, compact and expanded: DOKA on standby, recording, text copied">
+</picture>
+
+## Screens
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/history-en-dark.webp">
+        <img src="media/history-en-light.webp" alt="Dictation history by day" width="240">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/files-en-dark.webp">
+        <img src="media/files-en-light.webp" alt="Files section with the transcript library" width="240">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/transcript-en-dark.webp">
+        <img src="media/transcript-en-light.webp" alt="Conversation transcript with speakers and a player" width="240">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><b>History</b><br>The last 200 dictations with search, export and playback.</td>
+    <td valign="top"><b>Files</b><br>Audio and video are transcribed right on the iPhone, offline.</td>
+    <td valign="top"><b>Transcript</b><br>Timestamps, a player and export to TXT, SRT and VTT. The Nexara cloud service tells speakers apart.</td>
+  </tr>
+  <tr>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/dictionary-en-dark.webp">
+        <img src="media/dictionary-en-light.webp" alt="Replacement dictionary" width="240">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/dashboard-en-dark.webp">
+        <img src="media/dashboard-en-light.webp" alt="Dashboard with speaking speed and a chart" width="240">
+      </picture>
+    </td>
+    <td width="33%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="media/settings-en-dark.webp">
+        <img src="media/settings-en-light.webp" alt="DOKA settings" width="240">
+      </picture>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Dictionary</b><br>Your own replacements plus 352 built-in names. “В телеграме” becomes “в Telegram”.</td>
+    <td valign="top"><b>Dashboard</b><br>How much you dictated, how fast you speak and how that compares with typing.</td>
+    <td valign="top"><b>Settings</b><br>Engine, speech language, keyboard, sounds and storage.</td>
+  </tr>
+</table>
+
 ## Features
 
 - **Offline recognition.** The [tinyasr](https://github.com/dkaraush/tinyasr) model ships inside the app,
   about 45 MB. It works right after installation, in airplane mode too.
 - **Mixed speech.** English words inside a Russian phrase usually stay in Latin script:
   “Мне нравится эта идея, let's do it tomorrow.”
-- **A keyboard for any app.** Tap Dictate, speak, tap the checkmark, and the text appears at the cursor.
-- **The Action button with any keyboard.** Hold the side button, say a phrase, hold it again and tap the globe: DOKA inserts the text at the cursor and brings your keyboard back. The Dynamic Island shows the recording.
-- **Control Center, Lock Screen and Siri.** The same Dictate command, no need to open the app.
-- **Dictionary.** Your own replacements plus a built-in list of 352 names: “в телеграме” becomes “в Telegram”.
-- **History and statistics.** The last 200 dictations with search and export, word counts, speaking speed and how it compares with typing.
-- **File transcription.** Audio and video right on the iPhone, offline. Transcripts are kept in a library with a player and timestamps and export to TXT, SRT and VTT. The Nexara cloud service can also tell speakers apart.
+- **Statistics.** Word counts, speaking speed and a comparison with typing, measured by a built-in test.
+- **Two interface languages**, English and Russian, with light and dark themes.
 
 ### How well it works
 
@@ -61,11 +152,12 @@ Measured on an iPhone 15 Pro with iOS 27.2.1 on December 29, 2026. One speaker, 
 
 Other voices, accents and noisy places may give different numbers.
 
-## How to use it
+## Setup
 
 The app has a detailed guide with pictures: Settings → How to use DOKA.
 
-### The DOKA keyboard
+<details>
+<summary><b>DOKA keyboard, 3 steps</b></summary>
 
 iOS does not let keyboards use the microphone, so the app records and the keyboard asks it to.
 
@@ -77,7 +169,10 @@ While standby is on, the microphone is active and iOS shows an orange dot. Sound
 discarded at once and never saved. Standby turns itself off after an hour without dictation and comes back
 when you open DOKA. You can also turn it on from the keyboard itself.
 
-### The Action button
+</details>
+
+<details>
+<summary><b>Action button, iPhone 15 Pro and later</b></summary>
 
 iPhone 15 Pro and later have it. Set it up once:
 
@@ -92,6 +187,8 @@ The first press starts recording, the second one ends it. iOS does not tell apps
 DOKA keyboard open the text appears at the cursor by itself, with another keyboard it appears when you tap the globe.
 It waits for the keyboard for one minute and lands on the clipboard right away. Recording can also end by itself after
 three seconds of silence.
+
+</details>
 
 ## Speech engines
 

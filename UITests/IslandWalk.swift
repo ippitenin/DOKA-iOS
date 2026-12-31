@@ -24,7 +24,7 @@ final class IslandWalk: XCTestCase {
         app.launch()
         Thread.sleep(forTimeInterval: 2)
         XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 1.5)
+        Thread.sleep(forTimeInterval: 3)
         shot("\(phase)-1-свёрнут")
         let island = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.035))
         island.press(forDuration: 1.2)

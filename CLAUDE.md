@@ -24,7 +24,7 @@ DOKA для iPhone, голосовая диктовка: запись, расп�
 ./scripts/make-shortcut.sh [trial]  # Быстрая команда «Диктовка DOKA», после смены её состава или идентификатора
 ./scripts/tinyasr.sh [--force]      # библиотека и модели в Vendor/, зовётся сам
 ./scripts/pin-packages.sh --save    # запомнить новые версии пакетов после намеренного обновления
-./scripts/screenshots.sh            # экраны для README с придуманными диктовками
+./scripts/screenshots.sh            # картинки README: снять, собрать, 2 языка и 2 темы; --assemble только собрать
 ./scripts/sim.sh shot имя           # снимок симулятора
 swift scripts/make-appicon.swift    # иконка и логотип из design/Logo_DOKA.pdf
 xcrun simctl spawn booted scripts/dokactl/dokactl dictate|stop|selftest|bench|tab0…tab4|settings|setup|keyboard
@@ -83,7 +83,8 @@ xcrun simctl spawn booted scripts/dokactl/dokactl dictate|stop|selftest|bench|ta
 - **Проверять на 375 и 393 pt, по-русски и на бедных данных.** Именно там ломалась первая версия.
 - **Отдача только через `Haptics`** (`Shared/`), переключатели и свайпы система озвучивает сама. При включённом микрофоне iOS её глушит, разрешение стоит в `AudioSessionController.allowHaptics`.
 - **Справка «Как пользоваться»** (`App/Features/Guide/`): у каждого способа рисунок, «Настроить один раз» и «Каждый раз» стоят отдельно. Поменялся путь пользователя, поменяй и её. Пункты iOS называть так же, как сама iOS.
-- Снимки и тесты без микрофона: `App/Core/Demo.swift`, переменные `DOKA_DEMO_DATA`, `DOKA_DEMO_STATE`, `DOKA_DEMO_RESULT`, `DOKA_DEMO_KEYBOARD`, `DOKA_DEMO_ISLAND`. С `DOKA_VOICE` данные придуманные, а диктовка настоящая. `DOKA_DEMO_STATE=typing` открывает поле прямо над клавиатурой. Обход экранов со снимками: `ScreenWalk` и `IslandWalk` в `UITests/`.
+- Снимки и тесты без микрофона: `App/Core/Demo.swift`, переменные `DOKA_DEMO_DATA`, `DOKA_DEMO_STATE`, `DOKA_DEMO_RESULT`, `DOKA_DEMO_KEYBOARD`, `DOKA_DEMO_ISLAND`. С `DOKA_VOICE` данные придуманные, а диктовка настоящая. `DOKA_DEMO_STATE=typing` открывает поле прямо над клавиатурой. Обход экранов со снимками: `ScreenWalk` и `IslandWalk` в `UITests/`. `KeyboardWalk` снимает настоящую диктовку с клавиатуры в «Напоминаниях» с голосом из файла.
+- **Картинки README** собирает `scripts/make-showcase.swift` из снимков в `.build/showcase/raw`. Рамка телефона нарисована своя, тему читателя GitHub выбирает через `<picture>`. Поменялся экран, пересними и посмотри глазами до коммита.
 
 ## Движки
 
